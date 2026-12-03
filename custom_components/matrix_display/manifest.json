@@ -9,6 +9,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "lovelace",
     "websocket_api"
   ],
   "documentation": "https://github.com/bronzedragon/ha-matrix",
@@ -16,7 +17,7 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/bronzedragon/ha-matrix/issues",
   "requirements": [],
-  "version": "0.8.1",
+  "version": "0.8.2",
   "zeroconf": [
     "_wled._tcp.local."
   ]

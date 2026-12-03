@@ -14,6 +14,8 @@ from .providers import Providers
 from .liveview import LiveView
 from .websocket_api import register
 from .frontend_install import install_card
+from .frontend_resource import register_resource, RESOURCE_URL
+from homeassistant.components.lovelace import LOVELACE_DATA
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.helpers.storage import Store
@@ -30,11 +32,23 @@ async def async_migrate_entry(hass, entry):
     return True
 
 async def async_setup_entry(hass, entry):
-    try:
-        if await hass.async_add_executor_job(install_card, hass.config.config_dir):
-            _LOGGER.info("Installed Matrix Display frontend resource")
-    except (OSError, ValueError):
-        _LOGGER.exception("Unable to install Matrix Display frontend resource; playback remains available")
+    # Serialize file installation and shared Lovelace resource changes across entries.
+    lock = hass.data.setdefault(DOMAIN + "_frontend_lock", asyncio.Lock())
+    async with lock:
+        try:
+            if await hass.async_add_executor_job(install_card, hass.config.config_dir):
+                _LOGGER.info("Installed Matrix Display frontend resource")
+            lovelace = hass.data.get(LOVELACE_DATA)
+            if lovelace is not None:
+                result = await register_resource(lovelace.resources)
+                if result == "yaml":
+                    _LOGGER.warning("Lovelace YAML resource mode: add %s as a module to YAML resources", RESOURCE_URL)
+                elif result != "unchanged":
+                    _LOGGER.info("Matrix Display Lovelace resource %s", result)
+            else:
+                _LOGGER.warning("Lovelace unavailable; preview file installed but resource registration skipped")
+        except Exception:
+            _LOGGER.exception("Unable to install or register Matrix Display frontend resource; playback remains available")
     async def update():
         try:
             data = await probe(async_get_clientsession(hass), entry.data['host'])
