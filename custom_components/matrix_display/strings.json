@@ -1,1 +1,39 @@
-{"config":{"step":{"user":{"title":"Connect a WLED matrix","description":"Read-only validation. Existing automations remain in control.","data":{"name":"Device name","host":"Hostname or IP address","width":"Width","height":"Height"}}},"error":{"cannot_connect":"Unable to validate WLED connection","dimensions":"Width × height must equal the WLED pixel count"},"abort":{"already_configured":"This controller is already configured"}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select WLED controller",
+        "data": {
+          "controller": "Controller"
+        }
+      },
+      "connect": {
+        "title": "Connect to WLED",
+        "data": {
+          "host": "Hostname or IP address"
+        }
+      },
+      "geometry": {
+        "title": "Matrix geometry",
+        "description": "Reported matrix: {dimensions}. Select the full panel or an existing 2D segment. No controller changes will be made.",
+        "data": {
+          "name": "Device name",
+          "segment": "Matrix segment",
+          "width": "Width",
+          "height": "Height"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to validate WLED connection",
+      "dimensions": "Invalid matrix geometry"
+    },
+    "abort": {
+      "already_configured": "This controller is already configured",
+      "cannot_connect": "Unable to validate WLED connection",
+      "not_matrix": "Controller does not report a 2D matrix; manual setup remains available",
+      "unique_id_mismatch": "This is not the originally configured controller",
+      "reconfigure_successful": "Matrix configuration updated"
+    }
+  }
+}

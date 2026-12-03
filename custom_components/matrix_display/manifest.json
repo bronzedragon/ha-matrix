@@ -1,7 +1,7 @@
 {
   "domain": "matrix_display",
   "name": "Matrix Display",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "config_flow": true,
   "documentation": "https://github.com/bronzedragon/ha-matrix",
   "issue_tracker": "https://github.com/bronzedragon/ha-matrix/issues",
@@ -10,5 +10,8 @@
   ],
   "iot_class": "local_polling",
   "integration_type": "device",
-  "requirements": []
+  "requirements": [],
+  "zeroconf": [
+    "_wled._tcp.local."
+  ]
 }
