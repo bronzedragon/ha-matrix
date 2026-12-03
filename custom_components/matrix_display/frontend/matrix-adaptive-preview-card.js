@@ -86,7 +86,7 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
     for(const button of this.shadowRoot.querySelectorAll("button[data-key]")){
       const key=button.dataset.key,id=this._controls[key],state=states[id];
       button.hidden=!id;
-      button.disabled=this._actionBusy || !state || ["unknown","unavailable"].includes(state.state) || (["play","play_playlist"].includes(key)&&(!auth||auth.state!=="on"));
+      button.disabled=this._actionBusy || !state || state.state==="unavailable" || (state.state==="unknown" && !id.startsWith("button.")) || (["play","play_playlist"].includes(key)&&(!auth||auth.state!=="on"));
       if(id && id.startsWith("switch.")){
         const on=state&&state.state==="on";
         button.setAttribute("aria-pressed",String(Boolean(on)));
@@ -97,7 +97,7 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
   async _controlAction(key) {
     if(this._actionBusy || !this._controls || !this._hass)return;
     const id=this._controls[key],state=this._hass.states[id];
-    if(!id || !state || ["unknown","unavailable"].includes(state.state))return;
+    if(!id || !state || state.state==="unavailable" || (state.state==="unknown" && !id.startsWith("button.")))return;
     const domain=id.split(".")[0];
     if(domain!=="button" && domain!=="switch")return;
     this._actionBusy=true;this._updateControls();
@@ -137,7 +137,7 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
         const unsubscribe=await h.connection.subscribeMessage(frame=>{
           if(generation!==this._generation || !this.isConnected)return;
           if(frame.mode==="live"){this._draw(frame);this._live=true;}
-          else {this._draw(data);this._status("Live unavailable — static preview");this._live=false;}
+          else {this._draw(data);this._status("Live unavailable — static preview"+(frame.reason?" · "+frame.reason:""));this._live=false;}
         },{type:"matrix_display/subscribe",entity_id:c.entity,fps:Math.max(1,Math.min(15,Math.round(Number(c.fps)||15)))});
         if(generation!==this._generation || !this.isConnected) await unsubscribe();
         else this._unsub=unsubscribe;

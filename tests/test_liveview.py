@@ -24,3 +24,16 @@ class LiveDecode(unittest.TestCase):
     def test_invalid(self):
         for raw in ['{}','[]','{"leds":["invalid"]}', '{"leds":["FFFFFF"],"n":2}',b'L']:
             self.assertIsNone(decode(raw,1,1))
+    def test_matrix_v2(self):
+        rgb=bytes([255,0,0,0,255,0,0,0,255,255,255,255])
+        packet=bytes([76,2,2,2])+rgb
+        self.assertEqual(decode(packet,2,2),["ff0000","00ff00","0000ff","ffffff"])
+        self.assertEqual(decode(packet+bytes(3),2,2),decode(packet,2,2))
+        self.assertIsNone(decode(packet[:-1],2,2))
+        self.assertIsNone(decode(packet,4,1))
+        self.assertIsNone(decode(bytes([76,3,2,2])+rgb,2,2))
+    def test_yard_west_20x20(self):
+        packet=bytes([76,2,20,20])+bytes([255,255,255,0,0,0])*200
+        pixels=decode(packet,20,20)
+        self.assertEqual(len(pixels),400)
+        self.assertEqual(pixels[:4],["ffffff","000000","ffffff","000000"])

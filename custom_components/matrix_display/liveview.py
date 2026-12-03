@@ -11,9 +11,18 @@ def decode_frame(raw,width,height):
     """Accept full-resolution WLED JSON or binary L frames; reject subsampling."""
     count=width*height
     if isinstance(raw,bytes):
-        if len(raw)!=2+count*3 or raw[:1]!=b"L" or raw[1]!=1:
+        if len(raw)<2 or raw[:1]!=b"L":
             return None
-        return [raw[i:i+3].hex() for i in range(2,len(raw),3)]
+        if raw[1]==1:
+            offset=2
+            if len(raw)!=offset+count*3: return None
+        elif raw[1]==2:
+            offset=4
+            if len(raw)<offset+count*3 or raw[2]!=width or raw[3]!=height:
+                return None
+        else:
+            return None
+        return [raw[i:i+3].hex() for i in range(offset,offset+count*3,3)]
     try:
         data=json.loads(raw)
         if not isinstance(data,dict): return None
@@ -76,15 +85,20 @@ class LiveView:
                     raise ValueError("Live preview requires matching full matrix geometry")
                 async with self.r.session.ws_connect("http://"+normalize_host(self.r.data["host"])+"/ws",heartbeat=15,max_msg_size=65536) as ws:
                     await ws.send_json({"lv":True})
-                    delay=1
+                    last_frame=asyncio.get_running_loop().time()
                     while self.listeners and self.r.state=="playing":
                         msg=await asyncio.wait_for(ws.receive(),timeout=5)
                         if msg.type not in (aiohttp.WSMsgType.TEXT,aiohttp.WSMsgType.BINARY): break
                         pixels=decode_frame(msg.data,w,h)
+                        now=asyncio.get_running_loop().time()
+                        if pixels is None and now-last_frame>5:
+                            raise ValueError("No compatible full-resolution WLED pixel frame")
                         if pixels is not None:
+                            last_frame=now
+                            delay=1
                             self.emit({"mode":"live","width":w,"height":h,"pixels":pixels,"display":self.r.displays[self.r.current].name if self.r.current else ""},True)
-            except (aiohttp.ClientError,TimeoutError,ValueError,KeyError,TypeError):
-                self.emit({"mode":"waiting"})
+            except (aiohttp.ClientError,TimeoutError,ValueError,KeyError,TypeError) as err:
+                self.emit({"mode":"waiting","reason":str(err) or type(err).__name__})
                 await asyncio.sleep(delay)
                 delay=min(delay*2,30)
             else:
