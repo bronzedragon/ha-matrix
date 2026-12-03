@@ -11,6 +11,8 @@ from .renderer import Renderer
 from .production import load_library
 from .playlist import Playback, load_playlists
 from .providers import Providers
+from .liveview import LiveView
+from .websocket_api import register
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.helpers.storage import Store
@@ -58,6 +60,8 @@ async def async_setup_entry(hass, entry):
         lambda: async_dispatcher_send(hass, f'{DOMAIN}_{entry.entry_id}'),
         production=production, read_night=read_night, library_error=library_error,
     )
+    register(hass)
+    coordinator.liveview=LiveView(coordinator.renderer)
     def anchors(now):
         result={}
         for offset in (-1,0,1):
@@ -97,5 +101,6 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     entry.runtime_data.providers.closed=True
+    await entry.runtime_data.liveview.close()
     await entry.runtime_data.playback.shutdown()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

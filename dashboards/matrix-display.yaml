@@ -1,0 +1,40 @@
+title: Matrix Display
+views:
+  - title: Matrix
+    path: matrix
+    cards:
+      - type: custom:matrix-adaptive-preview-card
+        name: Yard West Matrix
+        entity: select.yard_west_matrix_display
+        playback_state: sensor.yard_west_matrix_playback_state
+        fps: 15
+      - type: entities
+        title: Playback
+        entities:
+          - switch.yard_west_matrix_renderer_enabled
+          - select.yard_west_matrix_display
+          - select.yard_west_matrix_playlist
+          - sensor.yard_west_matrix_current_display
+          - sensor.yard_west_matrix_playback_state
+          - sensor.yard_west_matrix_rendering_fps
+      - type: entities
+        title: Scheduling
+        entities:
+          - switch.yard_west_matrix_automatic_scheduling
+          - select.yard_west_matrix_scheduling_mode
+          - sensor.yard_west_matrix_active_playlist
+          - sensor.yard_west_matrix_active_operating_window
+      - type: entities
+        title: Astronomy
+        entities:
+          - switch.yard_west_matrix_solar_notices
+          - switch.yard_west_matrix_lunar_notices
+          - sensor.yard_west_matrix_notification_queue
+          - sensor.yard_west_matrix_active_notification
+          - sensor.yard_west_matrix_available_providers
+      - type: entities
+        title: Diagnostics
+        entities:
+          - sensor.yard_west_matrix_registered_displays
+          - sensor.yard_west_matrix_registered_playlists
+          - sensor.yard_west_matrix_registered_schedules
