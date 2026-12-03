@@ -15,11 +15,12 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
     this._controlsGeneration=0;
     this._controlRetryAt=0;
     this._actionBusy=false;
+    this._drawGeneration=0;
   }
   setConfig(config) {
     if (!config || !config.entity || !config.playback_state) throw new Error("entity and playback_state are required");
     this._stop();
-    this._config=Object.assign({fps:15,show_controls:true},config);
+    this._config=Object.assign({fps:15,show_controls:true,show_grid:true,grid_width:1,grid_color:"rgba(255,255,255,0.12)"},config);
     this._controls=null;this._controlsBusy=false;this._controlsGeneration++;this._controlRetryAt=0;
     this._signature="";
     this._mount();
@@ -42,7 +43,7 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
   }
   getCardSize() { return this._config && this._config.show_controls===false ? 5 : 8; }
   _mount() {
-    this.shadowRoot.innerHTML='<style>:host{display:block}ha-card{padding:16px}.head{font-size:18px;font-weight:500}.screen{position:relative;margin:12px auto;max-width:320px;aspect-ratio:1;background:#101214;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}canvas,img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated} [hidden]{display:none!important}.status{color:var(--secondary-text-color);font-size:13px}.message{color:white;padding:12px;text-align:center;overflow-wrap:anywhere}.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}.controls button,.toggles button{border:1px solid var(--divider-color,#777);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);padding:10px 4px;min-height:44px;font:inherit;font-size:12px;cursor:pointer}.controls button:disabled,.toggles button:disabled{opacity:.45;cursor:default}.controls ha-icon{display:block;margin:auto auto 4px}.toggles{display:grid;gap:8px;margin-top:12px}.toggles button{text-align:left;padding:10px}.toggles button[aria-pressed="true"]{color:var(--primary-color);border-color:var(--primary-color)}.control-error{font-size:12px;color:var(--error-color,#c33);margin-top:8px}</style><ha-card><div class="head"></div><div class="screen"><canvas hidden></canvas><img hidden alt="Selected display preview"><div class="message"></div></div><div class="status" role="status"></div><div class="controls" hidden></div><div class="toggles" hidden></div><div class="control-error" role="status"></div></ha-card>';
+    this.shadowRoot.innerHTML='<style>:host{display:block}ha-card{padding:16px}.head{font-size:18px;font-weight:500}.screen{position:relative;margin:12px auto;max-width:320px;aspect-ratio:1;background:#101214;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated} [hidden]{display:none!important}.status{color:var(--secondary-text-color);font-size:13px}.message{color:white;padding:12px;text-align:center;overflow-wrap:anywhere}.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}.controls button,.toggles button{border:1px solid var(--divider-color,#777);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);padding:10px 4px;min-height:44px;font:inherit;font-size:12px;cursor:pointer}.controls button:disabled,.toggles button:disabled{opacity:.45;cursor:default}.controls ha-icon{display:block;margin:auto auto 4px}.toggles{display:grid;gap:8px;margin-top:12px}.toggles button{text-align:left;padding:10px}.toggles button[aria-pressed="true"]{color:var(--primary-color);border-color:var(--primary-color)}.control-error{font-size:12px;color:var(--error-color,#c33);margin-top:8px}</style><ha-card><div class="head"></div><div class="screen"><canvas hidden role="img" aria-label="Matrix pixel preview"></canvas><div class="message"></div></div><div class="status" role="status"></div><div class="controls" hidden></div><div class="toggles" hidden></div><div class="control-error" role="status"></div></ha-card>';
     this.shadowRoot.querySelector(".head").textContent=this._config.name || "Matrix Display";
     this._mountControls();
   }
@@ -111,6 +112,7 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
   _status(text) { this.shadowRoot.querySelector(".status").textContent=text; }
   _stop() {
     this._generation++;
+    this._drawGeneration++;
     this._busy=false;
     if(this._unsub){const u=this._unsub;this._unsub=null;Promise.resolve(u()).catch(()=>{});}
     this._live=false;
@@ -147,18 +149,55 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
     } finally {if(generation===this._generation)this._busy=false;}
   }
   _draw(data) {
-    const canvas=this.shadowRoot.querySelector("canvas"),img=this.shadowRoot.querySelector("img"),message=this.shadowRoot.querySelector(".message");
-    canvas.hidden=true;img.hidden=true;message.hidden=true;
-    if(data.png){img.src="data:image/png;base64,"+data.png;img.hidden=false;}
-    else if(Array.isArray(data.pixels)&&data.pixels.length===data.width*data.height){
-      canvas.width=data.width;canvas.height=data.height;
-      const ctx=canvas.getContext("2d");if(!ctx)return;
-      for(let i=0;i<data.pixels.length;i++){
-        ctx.fillStyle="#"+data.pixels[i];ctx.fillRect(i%data.width,Math.floor(i/data.width),1,1);
+    const generation=++this._drawGeneration;
+    const canvas=this.shadowRoot.querySelector("canvas"),message=this.shadowRoot.querySelector(".message");
+    const w=Number(data.width),h=Number(data.height);
+    const valid=Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w*h<=16384;
+    const label=(data.mode==="live"?"Live":"Preview")+" · "+(data.display||"")+" · "+w+" × "+h;
+    const paint=(image)=>{
+      if(generation!==this._drawGeneration || !this.isConnected)return;
+      // Integer-sized logical cells keep boundaries aligned on Retina and standard displays.
+      const scale=Math.max(1,Math.floor(320/Math.max(w,h)));
+      const cw=w*scale,ch=h*scale;
+      if(canvas.width!==cw)canvas.width=cw;
+      if(canvas.height!==ch)canvas.height=ch;
+      const ctx=canvas.getContext("2d");
+      if(!ctx)return;
+      ctx.imageSmoothingEnabled=false;
+      ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
+      if(image)ctx.drawImage(image,0,0,cw,ch);
+      else for(let i=0;i<data.pixels.length;i++){
+        ctx.fillStyle="#"+data.pixels[i];
+        ctx.fillRect((i%w)*scale,Math.floor(i/w)*scale,scale,scale);
       }
-      canvas.hidden=false;
-    } else {message.textContent=data.text||"Preview unavailable";message.hidden=false;}
-    this._status((data.mode==="live"?"Live":"Preview")+" · "+(data.display||"")+" · "+data.width+" × "+data.height);
+      this._drawGrid(ctx,w,h,scale);
+      canvas.hidden=false;message.hidden=true;
+    };
+    if(valid&&data.png){
+      const image=new Image();
+      image.onload=()=>paint(image);
+      image.onerror=()=>{
+        if(generation!==this._drawGeneration||!this.isConnected)return;
+        canvas.hidden=true;message.hidden=false;message.textContent="Artwork unavailable";
+      };
+      image.src="data:image/png;base64,"+data.png;
+    }else if(valid&&Array.isArray(data.pixels)&&data.pixels.length===w*h){
+      paint(null);
+    }else{
+      canvas.hidden=true;message.hidden=false;
+      message.textContent=data.text||"Preview unavailable";
+    }
+    this._status(label);
+  }
+  _drawGrid(ctx,w,h,scale) {
+    if(this._config.show_grid===false)return;
+    const requested=Number(this._config.grid_width);
+    const line=Math.min(scale/2,Math.max(0,Number.isFinite(requested)?requested:1));
+    if(!line)return;
+    ctx.fillStyle="rgba(255,255,255,0.12)";
+    if(typeof this._config.grid_color==="string")ctx.fillStyle=this._config.grid_color;
+    for(let x=1;x<w;x++)ctx.fillRect(x*scale-line/2,0,line,h*scale);
+    for(let y=1;y<h;y++)ctx.fillRect(0,y*scale-line/2,w*scale,line);
   }
 }
 if(!customElements.get("matrix-adaptive-preview-card")) customElements.define("matrix-adaptive-preview-card",MatrixAdaptivePreviewCard);
