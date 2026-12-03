@@ -33,6 +33,7 @@ class Playback:
         self.plan=None; self.items=[]; self.override=False
         self.task=None; self.lock=asyncio.Lock(); self.failed_key=None
         self.advance=False
+        self.notice=lambda plan,displays:None
 
     def changed(self): self.r.changed()
 
@@ -121,6 +122,13 @@ class Playback:
                     if self.r.error:
                         if plan: self.failed_key=plan["key"]
                         return
+                    if owner=="automatic" and self.auto and self.r.enabled and not self.override:
+                        notice=self.notice(plan,self.r.displays)
+                        if notice:
+                            await self.r.play_slot(*notice)
+                            await asyncio.shield(self.r.task)
+                            if self.r.error:
+                                self.failed_key=plan["key"]; return
                 if not repeat: return
         except asyncio.CancelledError:
             raise

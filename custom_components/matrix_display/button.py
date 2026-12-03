@@ -6,6 +6,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     entities=[Play(entry,"play","Play"),Stop(entry,"stop","Stop")]
     if entry.runtime_data.playback.library:
         entities.extend([PlaylistPlay(entry,"play_playlist","Play playlist"),Next(entry,"next_display_button","Next display"),Resume(entry,"resume_automatic","Resume automatic scheduling")])
+    entities.append(Refresh(entry,"refresh_providers","Refresh providers"))
     async_add_entities(entities)
 
 class Play(RenderEntity,ButtonEntity):
@@ -29,3 +30,8 @@ class Next(RenderEntity,ButtonEntity):
 
 class Resume(RenderEntity,ButtonEntity):
     async def async_press(self): await self.entry.runtime_data.playback.resume()
+
+class Refresh(RenderEntity,ButtonEntity):
+    async def async_press(self):
+        await self.entry.runtime_data.providers.refresh()
+        await self.entry.runtime_data.playback.evaluate()

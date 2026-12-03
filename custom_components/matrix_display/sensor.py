@@ -9,6 +9,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([MatrixInfo(entry, key, label) for key,label in [('version','WLED firmware'),('count','Pixel count'),('dimensions','Matrix dimensions'),('matrix_mode','2D matrix mode'),('segment','Selected segment'),('segment_count','2D segment count')]])
     async_add_entities([RenderSensor(entry,k,n) for k,n in [('playback_state','Playback state'),('registered_displays','Registered displays'),('fps','Rendering FPS'),('current_display','Current display')]])
 
+    async_add_entities([ProviderSensor(entry,k,k.replace("_"," ").capitalize()) for k in ("registered_providers","available_providers","current_zodiac","moon_phase","hanukkah_start_date","hanukkah_night","hanukkah_candle_count","hanukkah_days_until","upcoming_solar_events","upcoming_lunar_events")])
     if entry.runtime_data.playback.library:
         async_add_entities([PlaylistSensor(entry,k,n) for k,n in [("registered_playlists","Registered playlists"),("registered_schedules","Registered schedules"),("active_playlist","Active playlist"),("playlist_position","Playlist position"),("next_display","Next display"),("schedule_candidate","Schedule candidate"),("active_window","Active operating window"),("playback_owner","Playback owner")]])
 
@@ -62,7 +63,8 @@ class RenderSensor(RenderEntity, SensorEntity):
             return {
                 "production_loaded":r.library_count,
                 "production_compatible":len(r.production),
-                "diagnostic_count":len(r.displays)-len(r.production),
+                "diagnostic_count":6,
+                "lunar_display_count":len(r.displays)-len(r.production)-6,
                 "collections":sorted({d.category for d in r.production.values()}),
                 "library_error":r.library_error,
             }
@@ -81,4 +83,20 @@ class PlaylistSensor(RenderEntity,SensorEntity):
         if self.key=="schedule_candidate":
             def serial(item): return {k:v.isoformat() if hasattr(v,"isoformat") else v for k,v in item.items()}
             return {"plan":serial(p.plan) if p.plan else None,"candidates":[serial(i) for i in p.items],"manual_override":p.override,"failed_key":p.failed_key}
+        return None
+
+class ProviderSensor(RenderEntity,SensorEntity):
+    def __init__(self,entry,key,name):
+        super().__init__(entry,key,name); self.key=key
+    @property
+    def native_value(self): return self.entry.runtime_data.providers.diagnostics()[self.key]
+    @property
+    def extra_state_attributes(self):
+        p=self.entry.runtime_data.providers
+        if self.key=="available_providers":
+            return {"providers":p.diagnostics()["available"],"errors":p.errors}
+        if self.key=="upcoming_lunar_events":
+            return {"events":[{"event_id":n.event_id,"display":n.display,"instant":n.instant.isoformat()} for n in p.lunar_candidates()]}
+        if self.key=="upcoming_solar_events":
+            return {"events":p.solar if p.fresh_for("solar_astronomy") else []}
         return None

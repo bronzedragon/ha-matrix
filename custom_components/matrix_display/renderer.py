@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from .registry import DISPLAYS, frame, encode
+from .lunar import ART, lunar_frame
 from .wled import normalize_host, identity, segments, geometry
 
 _LOGGER = logging.getLogger(__name__)
@@ -16,7 +17,7 @@ class Renderer:
         self.library_count = len(library)
         self.library_error = library_error
         self.production = library if (data["width"],data["height"]) == (20,20) else {}
-        self.displays = {**DISPLAYS, **self.production}
+        self.displays = {**DISPLAYS, **self.production, **(ART if self.production else {})}
         self.night = "Auto"
         self.read_night = read_night or (lambda: None)
         self.enabled = False
@@ -176,7 +177,7 @@ class Renderer:
                         pixels = production.pixels(label)
                         frame_count = len(cycle)
                     else:
-                        pixels = encode(frame(key,index,w,h))
+                        pixels = encode(lunar_frame(key,index,w,h) if key in ART else frame(key,index,w,h))
                         seconds = display.durations[index]
                         frame_count = len(display.durations)
                     await self.post({"tt":0,"seg":[{"id":sid,"i":pixels}]})

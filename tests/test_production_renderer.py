@@ -35,7 +35,7 @@ class TestProductionRenderer(unittest.IsolatedAsyncioTestCase):
 
     async def test_catalog_and_authorization(self):
         renderer=self.make()
-        self.assertEqual(len(renderer.displays),81)
+        self.assertEqual(len(renderer.displays),88)
         self.assertEqual(len(self.make(16).displays),6)
         self.assertFalse(renderer.enabled)
         with self.assertRaises(ValueError): await renderer.play()
