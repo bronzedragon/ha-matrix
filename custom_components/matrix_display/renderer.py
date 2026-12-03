@@ -1,17 +1,24 @@
-"""Opt-in diagnostic playback; serialized writes and bounded restoration."""
+"""Opt-in diagnostic and production playback; serialized writes and bounded restoration."""
 import asyncio
 import logging
 from .registry import DISPLAYS, frame, encode
 from .wled import normalize_host, identity, segments, geometry
 
 _LOGGER = logging.getLogger(__name__)
-RESTORE_KEYS = ("on","bri","fx","sx","ix","pal","col","n","frz","m12","c1","c2","c3","o1","o2","o3","sel")
+RESTORE_KEYS = ("on","bri","fx","sx","ix","pal","col","n","frz","m12","c1","c2","c3","o1","o2","o3","si","sel")
 
 class Renderer:
-    def __init__(self, session, data, changed):
+    def __init__(self, session, data, changed, *, production=None, read_night=None, library_error=None):
         self.session = session
         self.data = data
         self.changed = changed
+        library = production or {}
+        self.library_count = len(library)
+        self.library_error = library_error
+        self.production = library if (data["width"],data["height"]) == (20,20) else {}
+        self.displays = {**DISPLAYS, **self.production}
+        self.night = "Auto"
+        self.read_night = read_night or (lambda: None)
         self.enabled = False
         self.display = "rgb"
         self.duration = 20
@@ -91,14 +98,22 @@ class Renderer:
         async with self.lock:
             if not self.enabled:
                 raise ValueError("Enable renderer explicitly; stop legacy YAML playback first")
+            key, duration = self.display, self.duration
+            if key not in self.displays:
+                raise ValueError("Display unavailable for configured geometry")
+            production = self.production.get(key)
+            night = None
+            if production and production.kind == "nightly":
+                night = self.read_night() if self.night == "Auto" else self.night
+                production.cycle(night)  # Reject missing/invalid night before any write.
             await self._stop()
             self.stop_event = asyncio.Event()
-            self.current = self.display
+            self.current = key
             self.error = None
             self.state = "playing"
             self.fps = 0.
             self.changed()
-            self.task = asyncio.create_task(self.run(self.display,self.duration))
+            self.task = asyncio.create_task(self.run(key,duration,night))
 
     async def wait(self, seconds):
         if seconds <= 0:
@@ -108,7 +123,7 @@ class Renderer:
         except asyncio.TimeoutError:
             pass
 
-    async def run(self, key, duration):
+    async def run(self, key, duration, night=None):
         snapshot = None
         wrote = False
         loop = asyncio.get_running_loop()
@@ -121,8 +136,13 @@ class Renderer:
             snapshot = {k:state[k] for k in ("on","bri") if k in state}
             snapshot["tt"] = 0
             snapshot["seg"] = [{"id":sid,**{k:seg[k] for k in RESTORE_KEYS if k in seg}}]
-            display = DISPLAYS[key]
+            display = self.displays[key]
+            production = self.production.get(key)
+            if production and (w,h) != (20,20):
+                raise ValueError("Original production artwork requires a 20 × 20 target")
+            cycle = production.cycle(night) if production and not display.native else None
             if display.native:
+                snapshot["seg"][0]["n"] = seg.get("n","")
                 effects = raw.get("effects", [])
                 fx = next((i for i,n in enumerate(effects) if "scrolling text" in n.lower()),None)
                 if fx is None:
@@ -131,26 +151,38 @@ class Renderer:
                 return
             # Mark before sending: timeout may mean a write actually succeeded.
             wrote = True
-            # Limit test brightness to 25%; no persistent preset writes.
-            await self.post({"on":True,"bri":64,"tt":0,"seg":[{"id":sid,"on":True,"frz":False,"fx":0,"m12":0,"col":[[0,0,0],[0,0,0],[0,0,0]]}]})
+            # Retain the opt-in 25% development brightness and existing segment geometry.
+            initial = {"id":sid,"on":True,"frz":False,"fx":0,"m12":0,"col":[[0,0,0],[0,0,0],[0,0,0]]}
+            if production:
+                initial["bri"] = 255
+            await self.post({"on":True,"bri":64,"tt":0,"seg":[initial]})
             await self.wait(1)
             start = loop.time()
             deadline = start + duration
             if display.native:
                 if not self.stop_event.is_set():
-                    await self.post({"tt":0,"seg":[{"id":sid,"frz":False,"fx":fx,"n":"MATRIX TEST","sx":128,"ix":128,"col":[[255,180,0],[0,0,0],[0,0,0]]}]})
+                    settings = production.native_settings if production else {"n":"MATRIX TEST","sx":128,"ix":128,"col":[[255,180,0],[0,0,0],[0,0,0]]}
+                    await self.post({"tt":0,"seg":[{"id":sid,"frz":False,"fx":fx,**settings}]})
                     await self.wait(deadline-loop.time())
             else:
                 index = sent = 0
                 while not self.stop_event.is_set() and loop.time()<deadline:
                     tick = loop.time()
-                    pixels = frame(key,index,w,h)
-                    await self.post({"tt":0,"seg":[{"id":sid,"i":encode(pixels)}]})
+                    if production:
+                        label, seconds = cycle[index]
+                        # Original WLED tokens, including sequential single-color notation.
+                        pixels = production.pixels(label)
+                        frame_count = len(cycle)
+                    else:
+                        pixels = encode(frame(key,index,w,h))
+                        seconds = display.durations[index]
+                        frame_count = len(display.durations)
+                    await self.post({"tt":0,"seg":[{"id":sid,"i":pixels}]})
                     sent += 1
                     self.fps = sent/max(.001,loop.time()-start)
                     self.changed()
-                    await self.wait(min(deadline-loop.time(),display.durations[index]-(loop.time()-tick)))
-                    index = (index+1)%len(display.durations)
+                    await self.wait(min(deadline-loop.time(),seconds-(loop.time()-tick)))
+                    index = (index+1)%frame_count
         except Exception as err:
             self.error = str(err)
             _LOGGER.warning("Matrix diagnostic playback failed: %s",err)

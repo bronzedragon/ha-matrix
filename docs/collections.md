@@ -1,0 +1,17 @@
+# Production display collection data
+
+Source: Yard West Matrix v1.7.3 consolidated archive plus incremental patches through v1.8.6.2, applied in version order. The bundled ZIP contains 16 JSON files, a schema-1 manifest and 437 original preview PNGs. There are 75 display definitions, 652 stored pixel frames and ten native text displays. The six original diagnostic displays remain in registry.py.
+
+Each display contains its stable legacy script suffix (id), original name, collection, kind, fixed canvas [20,20], frame sequence, default frame_ms and optional frame_durations_ms, original WLED pixel token streams, optional night or random frame maps, native effect settings and preview stem. No HA template or YAML script is executed. Frame commands are preserved verbatim, including the ChristmasTree mixed range/sequential notation. The renderer selects an existing segment and applies the safe allowlist of text settings, never copying geometry changes or legacy segment-deletion commands.
+
+Zodiac constellation artwork derives from the D3-Celestial project (https://github.com/ofrohn/d3-celestial), as documented in the original v1.8.5 collection. The original artwork and preview bytes are retained. The adaptive preview frontend and all automatic playlist/schedule/notification logic are deferred to later milestones.
+
+## Reproduce the library
+Extract the original consolidated and incremental archives in order into a staging directory. Run (with PyYAML installed):
+
+```sh
+python custom_components/matrix_display/legacy_import.py staging/packages/matrix staging/www/matrix matrix_display_collections
+zip -r custom_components/matrix_display/collections/production_library.zip matrix_display_collections
+```
+
+The importer validates all frames and requires exactly 75 distinct display names in 16 collections. It does not alter source files or execute expressions. It writes to a new directory atomically. When intentionally replacing the archive, regenerate its expected SHA-256 in tests/test_production.py and rerun tests. Runtime uses the bundled ZIP directly, without extraction. Manual playback is limited to 20 × 20 for original artwork; there is no resampling. WLED physical playback and HA platform behavior require acceptance testing.

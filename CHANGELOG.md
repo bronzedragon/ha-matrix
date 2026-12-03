@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+- Bundle 75 original production displays, 652 stored pixel frames and 437 PNG previews across 16 collections.
+- Validate and load declarative JSON collections without executing YAML templates.
+- Retain six diagnostic displays; 81 options for 20 × 20 targets.
+- Preserve native text parameters, Dreidel randomized result and all eight Menorah night sequences.
+- Add explicit Hanukkah night selection and extend manual duration to 900 seconds.
+- Retain off-by-default renderer authorization and conservative brightness. Scheduling and dashboard preview remain deferred.
+
 ## 0.3.0
 - Opt-in diagnostic renderer and six generated display definitions.
 - Native controls, variable timing, bounded playback, stop and best-effort state restoration.

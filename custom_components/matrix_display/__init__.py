@@ -8,6 +8,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import DOMAIN, PLATFORMS
 from .wled import probe, geometry
 from .renderer import Renderer
+from .production import load_library
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,7 +34,21 @@ async def async_setup_entry(hass, entry):
             raise UpdateFailed(str(err)) from err
     coordinator = DataUpdateCoordinator(hass, _LOGGER, name=DOMAIN, config_entry=entry, update_interval=timedelta(seconds=60), update_method=update)
     await coordinator.async_config_entry_first_refresh()
-    coordinator.renderer = Renderer(async_get_clientsession(hass), dict(entry.data), lambda: async_dispatcher_send(hass, f'{DOMAIN}_{entry.entry_id}'))
+    try:
+        production = await hass.async_add_executor_job(load_library)
+        library_error = None
+    except Exception as err:
+        production = {}
+        library_error = str(err)
+        _LOGGER.exception("Unable to load bundled production library; diagnostics remain available")
+    def read_night():
+        state = hass.states.get("sensor.hanukkah_night")
+        return state.state if state else None
+    coordinator.renderer = Renderer(
+        async_get_clientsession(hass), dict(entry.data),
+        lambda: async_dispatcher_send(hass, f'{DOMAIN}_{entry.entry_id}'),
+        production=production, read_night=read_night, library_error=library_error,
+    )
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

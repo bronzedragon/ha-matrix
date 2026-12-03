@@ -4,7 +4,6 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .entity import RenderEntity
-from .registry import DISPLAYS
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([MatrixInfo(entry, key, label) for key,label in [('version','WLED firmware'),('count','Pixel count'),('dimensions','Matrix dimensions'),('matrix_mode','2D matrix mode'),('segment','Selected segment'),('segment_count','2D segment count')]])
@@ -46,11 +45,22 @@ class RenderSensor(RenderEntity, SensorEntity):
         if self.key == "playback_state":
             return r.state
         if self.key == "registered_displays":
-            return len(DISPLAYS)
+            return len(r.displays)
         if self.key == "fps":
             return round(r.fps,2)
-        return DISPLAYS[r.current].name if r.current else "None"
+        return r.displays[r.current].name if r.current else "None"
 
     @property
     def extra_state_attributes(self):
-        return {"last_error":self.renderer.error} if self.key=="playback_state" else None
+        r = self.renderer
+        if self.key == "playback_state":
+            return {"last_error":r.error}
+        if self.key == "registered_displays":
+            return {
+                "production_loaded":r.library_count,
+                "production_compatible":len(r.production),
+                "diagnostic_count":len(r.displays)-len(r.production),
+                "collections":sorted({d.category for d in r.production.values()}),
+                "library_error":r.library_error,
+            }
+        return None
