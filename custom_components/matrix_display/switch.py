@@ -10,6 +10,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
     from .lunar import FILTERS
     entities.append(LunarSwitch(entry,"lunar_notices","Lunar notices",None))
     entities.extend(LunarSwitch(entry,"lunar_filter_"+k,"Lunar "+k.replace("_"," "),k) for k in FILTERS)
+    from .notifications import SOLAR_FILTERS
+    entities.append(SolarSwitch(entry,"solar_notices","Solar notices",None))
+    entities.extend(SolarSwitch(entry,"solar_filter_"+k,"Solar "+k.replace("_"," "),k) for k in SOLAR_FILTERS)
     async_add_entities(entities)
 
 class RendererSwitch(RenderEntity, SwitchEntity):
@@ -55,6 +58,22 @@ class LunarSwitch(RenderEntity,SwitchEntity):
         if self.filter_key is None: p.lunar_on=value
         elif value: p.enabled.add(self.filter_key)
         else: p.enabled.discard(self.filter_key)
+        p.save(); p.changed()
+    async def async_turn_on(self,**kwargs): await self.set(True)
+    async def async_turn_off(self,**kwargs): await self.set(False)
+
+class SolarSwitch(RenderEntity,SwitchEntity):
+    def __init__(self,entry,key,name,filter_key):
+        super().__init__(entry,key,name); self.filter_key=filter_key
+    @property
+    def is_on(self):
+        p=self.entry.runtime_data.providers
+        return p.solar_on if self.filter_key is None else self.filter_key in p.solar_filters
+    async def set(self,value):
+        p=self.entry.runtime_data.providers
+        if self.filter_key is None: p.solar_on=value
+        elif value: p.solar_filters.add(self.filter_key)
+        else: p.solar_filters.discard(self.filter_key)
         p.save(); p.changed()
     async def async_turn_on(self,**kwargs): await self.set(True)
     async def async_turn_off(self,**kwargs): await self.set(False)

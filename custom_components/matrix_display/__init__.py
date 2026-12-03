@@ -72,8 +72,15 @@ async def async_setup_entry(hass, entry):
         playlists={}
     playback=Playback(coordinator.renderer,playlists,dt_util.now,anchors,providers,settings=settings)
     playback.notice=provider.notice
-    playback.save=lambda:store.async_delay_save(lambda:{**playback.settings(),"lunar_on":provider.lunar_on,"lunar_filters":sorted(provider.enabled)},1)
+    def saved_settings():
+        return {**playback.settings(),**provider.settings()}
+    playback.save=lambda:store.async_delay_save(saved_settings,1)
+    async def persist_notice():
+        await store.async_save(saved_settings())
+    provider.persist=persist_notice
     provider.save=playback.save
+    playback.reserve_notice=provider.reserve
+    playback.finish_notice=provider.finish_notice
     coordinator.playback=playback
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

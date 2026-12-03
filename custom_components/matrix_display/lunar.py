@@ -14,6 +14,7 @@ class Notice:
     display: str
     instant: datetime
     filters: tuple
+    title: str | None=None
 
 def timestamp(value):
     d=datetime.fromisoformat(value.replace("Z","+00:00"))
@@ -35,7 +36,7 @@ def parse_event(record):
     t=timestamp(record["start"])
     name=a["name_key"]
     if name not in NAMES: raise ValueError("Invalid moon name")
-    result=[Notice(eid,"lunar_hunters" if name=="hunters" else "lunar_named",t,("named_moon","named_"+name))]
+    result=[Notice(eid,"lunar_hunters" if name=="hunters" else "lunar_named",t,("named_moon","named_"+name),("Hunter's" if name=="hunters" else name.title())+" Moon")]
     for tag,key in (("blue_moon","lunar_blue"),("supermoon","lunar_super"),("harvest_moon","lunar_harvest"),("hunters_moon","lunar_hunters")):
         if tag in tags: result.append(Notice(eid,key,t,(tag,)))
     return result

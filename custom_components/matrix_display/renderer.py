@@ -98,10 +98,12 @@ class Renderer:
     async def play(self):
         await self.play_slot(self.display,self.duration)
 
-    async def play_slot(self,key,duration):
+    async def play_slot(self,key,duration,text=None):
         async with self.lock:
             if not self.enabled:
                 raise ValueError("Enable renderer explicitly; stop legacy YAML playback first")
+            if text is not None and (key!='text' or not isinstance(text,str) or not 1<=len(text)<=96):
+                raise ValueError('Invalid notification text')
             if key not in self.displays:
                 raise ValueError("Display unavailable for configured geometry")
             production = self.production.get(key)
@@ -116,7 +118,7 @@ class Renderer:
             self.state = "playing"
             self.fps = 0.
             self.changed()
-            self.task = asyncio.create_task(self.run(key,duration,night))
+            self.task = asyncio.create_task(self.run(key,duration,night,text))
 
     async def wait(self, seconds):
         if seconds <= 0:
@@ -126,7 +128,7 @@ class Renderer:
         except asyncio.TimeoutError:
             pass
 
-    async def run(self, key, duration, night=None):
+    async def run(self, key, duration, night=None, text=None):
         snapshot = None
         wrote = False
         loop = asyncio.get_running_loop()
@@ -165,6 +167,7 @@ class Renderer:
             if display.native:
                 if not self.stop_event.is_set():
                     settings = production.native_settings if production else {"n":"MATRIX TEST","sx":128,"ix":128,"col":[[255,180,0],[0,0,0],[0,0,0]]}
+                    if text is not None: settings={**settings,"n":text}
                     await self.post({"tt":0,"seg":[{"id":sid,"frz":False,"fx":fx,**settings}]})
                     await self.wait(deadline-loop.time())
             else:

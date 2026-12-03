@@ -5,6 +5,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 from .lunar import FILTERS,parse_event,eligible
+from .notifications import SOLAR_FILTERS,solar_events,lunar_events,choose,clean_history
 
 DOMAINS=("sun","zodiac","jewish_calendar","solar_astronomy","moon","lunar_astronomy")
 SIGNS=set("aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces".split())
@@ -17,7 +18,12 @@ class Providers:
         self.lunar_on=settings.get("lunar_on",True)
         self.lunar=[]; self.solar=[]; self.holidays=[]
         self.fresh={}; self.errors={}; self.lock=asyncio.Lock()
-        self.save=lambda:None; self.last_notice={}
+        self.save=lambda:None
+        self.persist=None
+        self.solar_on=settings.get('solar_on',True)
+        self.solar_filters=set(settings.get('solar_filters',SOLAR_FILTERS))
+        self.last_notice=clean_history(settings.get('notification_history',{}),dt_util.utcnow())
+        self.active_notice=None
         self.closed=False
 
     def states(self,platform,domain):
@@ -107,17 +113,36 @@ class Providers:
         if not self.lunar_on or not self.fresh_for("lunar_astronomy"): return []
         return eligible(self.lunar,dt_util.now(),self.enabled)
 
-    def notice(self,plan,displays):
-        if not plan or plan["protected"] or (plan["end"]-dt_util.now()).total_seconds()<95: return None
+    def settings(self):
+        return {"lunar_on":self.lunar_on,"lunar_filters":sorted(self.enabled),
+                "solar_on":self.solar_on,"solar_filters":sorted(self.solar_filters),
+                "notification_history":clean_history(self.last_notice,dt_util.utcnow())}
+
+    def events_pending(self,displays,solar_enabled=True):
+        events=lunar_events(self.lunar_candidates())
+        if solar_enabled and self.solar_on and self.fresh_for("solar_astronomy"):
+            events.extend(solar_events(self.solar,displays,self.solar_filters))
+        return events
+
+    def notice(self,plan,displays,solar_enabled=True):
+        return choose(self.events_pending(displays,solar_enabled),dt_util.now(),self.last_notice,plan,displays)
+
+    async def reserve(self,event):
         now=dt_util.utcnow()
-        if self.last_notice and (now-max(self.last_notice.values())).total_seconds()<900: return None
-        for n in self.lunar_candidates():
-            k=(n.event_id,n.display)
-            if n.display in displays and k not in self.last_notice:
-                self.last_notice[k]=now
-                self.last_notice={k:v for k,v in self.last_notice.items() if now-v<timedelta(days=20)}
-                return n.display,60
-        return None
+        self.last_notice=clean_history(self.last_notice,now)
+        self.last_notice[event.key]=now.isoformat()
+        try:
+            if self.persist is None: raise RuntimeError("Notification storage unavailable")
+            await self.persist()
+        except Exception:
+            self.last_notice.pop(event.key,None)
+            raise
+        self.active_notice=event.title
+        self.changed()
+
+    def finish_notice(self):
+        self.active_notice=None
+        self.changed()
 
     def diagnostics(self):
         sun=self.hass.states.get("sun.sun")

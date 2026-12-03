@@ -10,6 +10,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([RenderSensor(entry,k,n) for k,n in [('playback_state','Playback state'),('registered_displays','Registered displays'),('fps','Rendering FPS'),('current_display','Current display')]])
 
     async_add_entities([ProviderSensor(entry,k,k.replace("_"," ").capitalize()) for k in ("registered_providers","available_providers","current_zodiac","moon_phase","hanukkah_start_date","hanukkah_night","hanukkah_candle_count","hanukkah_days_until","upcoming_solar_events","upcoming_lunar_events")])
+    async_add_entities([NoticeSensor(entry,k,n) for k,n in [("notification_queue","Notification queue"),("active_notification","Active notification"),("notification_history_count","Notification history count")]])
     if entry.runtime_data.playback.library:
         async_add_entities([PlaylistSensor(entry,k,n) for k,n in [("registered_playlists","Registered playlists"),("registered_schedules","Registered schedules"),("active_playlist","Active playlist"),("playlist_position","Playlist position"),("next_display","Next display"),("schedule_candidate","Schedule candidate"),("active_window","Active operating window"),("playback_owner","Playback owner")]])
 
@@ -99,4 +100,26 @@ class ProviderSensor(RenderEntity,SensorEntity):
             return {"events":[{"event_id":n.event_id,"display":n.display,"instant":n.instant.isoformat()} for n in p.lunar_candidates()]}
         if self.key=="upcoming_solar_events":
             return {"events":p.solar if p.fresh_for("solar_astronomy") else []}
+        return None
+
+class NoticeSensor(RenderEntity,SensorEntity):
+    def __init__(self,entry,key,name):
+        super().__init__(entry,key,name); self.key=key
+    def queue(self):
+        from .notifications import pending,clean_history
+        from homeassistant.util import dt as dt_util
+        p=self.entry.runtime_data.providers
+        playback=self.entry.runtime_data.playback
+        now=dt_util.now()
+        return pending(p.events_pending(self.renderer.displays,"Solar" in playback.enabled),now,clean_history(p.last_notice,now),self.renderer.displays)
+    @property
+    def native_value(self):
+        p=self.entry.runtime_data.providers
+        if self.key=="notification_queue": return len(self.queue())
+        if self.key=="active_notification": return p.active_notice or "None"
+        return len(p.last_notice)
+    @property
+    def extra_state_attributes(self):
+        if self.key=="notification_queue":
+            return {"events":[{"event_id":n.event_id,"title":n.title,"source":n.source,"display":n.display,"instant":n.instant.isoformat()} for n in self.queue()]}
         return None

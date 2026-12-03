@@ -5,6 +5,7 @@ from pathlib import Path
 import random
 from datetime import timedelta
 from .schedule_rules import RULES, DEFAULT_OFFSETS, candidates, choose
+from .notifications import stages
 
 def load_playlists(production):
     if not production: return {}
@@ -33,7 +34,9 @@ class Playback:
         self.plan=None; self.items=[]; self.override=False
         self.task=None; self.lock=asyncio.Lock(); self.failed_key=None
         self.advance=False
-        self.notice=lambda plan,displays:None
+        self.notice=lambda plan,displays,solar_enabled:None
+        self.reserve_notice=None
+        self.finish_notice=lambda:None
 
     def changed(self): self.r.changed()
 
@@ -122,13 +125,23 @@ class Playback:
                     if self.r.error:
                         if plan: self.failed_key=plan["key"]
                         return
-                    if owner=="automatic" and self.auto and self.r.enabled and not self.override:
-                        notice=self.notice(plan,self.r.displays)
-                        if notice:
-                            await self.r.play_slot(*notice)
-                            await asyncio.shield(self.r.task)
-                            if self.r.error:
-                                self.failed_key=plan["key"]; return
+                    if owner=="automatic" and self.auto and self.r.enabled and not self.override and not self.advance:
+                        notice=self.notice(plan,self.r.displays,"Solar" in self.enabled)
+                        if notice and self.reserve_notice:
+                            try:
+                                await self.reserve_notice(notice)
+                            except Exception:
+                                notice=None
+                            if notice:
+                                try:
+                                    for display,duration,text in stages(notice,self.now()):
+                                        if self.override or not self.auto or not self.r.enabled or self.advance or (plan["end"]-self.now()).total_seconds()<duration+2: break
+                                        await self.r.play_slot(display,duration,text)
+                                        await asyncio.shield(self.r.task)
+                                        if self.r.error:
+                                            self.failed_key=plan["key"]; return
+                                finally:
+                                    self.finish_notice()
                 if not repeat: return
         except asyncio.CancelledError:
             raise
@@ -142,6 +155,7 @@ class Playback:
     async def next(self):
         async with self.lock:
             if self.task and not self.task.done():
+                self.advance=True
                 await self.r.stop()
 
     async def set_auto(self,value):
