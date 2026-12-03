@@ -9,6 +9,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([MatrixInfo(entry, key, label) for key,label in [('version','WLED firmware'),('count','Pixel count'),('dimensions','Matrix dimensions'),('matrix_mode','2D matrix mode'),('segment','Selected segment'),('segment_count','2D segment count')]])
     async_add_entities([RenderSensor(entry,k,n) for k,n in [('playback_state','Playback state'),('registered_displays','Registered displays'),('fps','Rendering FPS'),('current_display','Current display')]])
 
+    if entry.runtime_data.playback.library:
+        async_add_entities([PlaylistSensor(entry,k,n) for k,n in [("registered_playlists","Registered playlists"),("registered_schedules","Registered schedules"),("active_playlist","Active playlist"),("playlist_position","Playlist position"),("next_display","Next display"),("schedule_candidate","Schedule candidate"),("active_window","Active operating window"),("playback_owner","Playback owner")]])
+
 class MatrixInfo(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -63,4 +66,19 @@ class RenderSensor(RenderEntity, SensorEntity):
                 "collections":sorted({d.category for d in r.production.values()}),
                 "library_error":r.library_error,
             }
+        return None
+
+class PlaylistSensor(RenderEntity,SensorEntity):
+    def __init__(self,entry,key,name):
+        super().__init__(entry,key,name); self.key=key
+    @property
+    def native_value(self):
+        p=self.entry.runtime_data.playback
+        return {"registered_playlists":len(p.library),"registered_schedules":len(p.library),"active_playlist":p.active or "None","playlist_position":p.position,"next_display":p.next_display or "None","schedule_candidate":p.plan["name"] if p.plan else "None","active_window":p.plan["window"] if p.plan else "None","playback_owner":p.owner}[self.key]
+    @property
+    def extra_state_attributes(self):
+        p=self.entry.runtime_data.playback
+        if self.key=="schedule_candidate":
+            def serial(item): return {k:v.isoformat() if hasattr(v,"isoformat") else v for k,v in item.items()}
+            return {"plan":serial(p.plan) if p.plan else None,"candidates":[serial(i) for i in p.items],"manual_override":p.override,"failed_key":p.failed_key}
         return None

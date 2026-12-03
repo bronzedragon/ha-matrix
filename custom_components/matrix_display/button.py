@@ -3,15 +3,29 @@ from homeassistant.exceptions import HomeAssistantError
 from .entity import RenderEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Play(entry,"play","Play"),Stop(entry,"stop","Stop")])
+    entities=[Play(entry,"play","Play"),Stop(entry,"stop","Stop")]
+    if entry.runtime_data.playback.library:
+        entities.extend([PlaylistPlay(entry,"play_playlist","Play playlist"),Next(entry,"next_display_button","Next display"),Resume(entry,"resume_automatic","Resume automatic scheduling")])
+    async_add_entities(entities)
 
 class Play(RenderEntity,ButtonEntity):
     async def async_press(self):
         try:
-            await self.renderer.play()
+            await self.entry.runtime_data.playback.manual_display()
         except ValueError as err:
             raise HomeAssistantError(str(err)) from err
 
 class Stop(RenderEntity,ButtonEntity):
     async def async_press(self):
-        await self.renderer.stop()
+        await self.entry.runtime_data.playback.stop()
+
+class PlaylistPlay(RenderEntity,ButtonEntity):
+    async def async_press(self):
+        try: await self.entry.runtime_data.playback.manual_playlist()
+        except ValueError as err: raise HomeAssistantError(str(err)) from err
+
+class Next(RenderEntity,ButtonEntity):
+    async def async_press(self): await self.entry.runtime_data.playback.next()
+
+class Resume(RenderEntity,ButtonEntity):
+    async def async_press(self): await self.entry.runtime_data.playback.resume()

@@ -95,10 +95,12 @@ class Renderer:
             await self._stop()
 
     async def play(self):
+        await self.play_slot(self.display,self.duration)
+
+    async def play_slot(self,key,duration):
         async with self.lock:
             if not self.enabled:
                 raise ValueError("Enable renderer explicitly; stop legacy YAML playback first")
-            key, duration = self.display, self.duration
             if key not in self.displays:
                 raise ValueError("Display unavailable for configured geometry")
             production = self.production.get(key)

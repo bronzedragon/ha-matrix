@@ -1,0 +1,361 @@
+{
+  "schema": 1,
+  "playlists": {
+    "Autumn": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "Autumn Tree",
+          180
+        ],
+        [
+          "Migrating Birds",
+          180
+        ],
+        [
+          "Acorn",
+          180
+        ],
+        [
+          "Autumn Leaves",
+          180
+        ]
+      ]
+    },
+    "Christmas": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST MerryChristmas",
+          120
+        ],
+        [
+          "ChristmasTree",
+          300
+        ],
+        [
+          "Snowman",
+          120
+        ],
+        [
+          "Christmas Wreath",
+          120
+        ],
+        [
+          "Candy Cane",
+          120
+        ],
+        [
+          "Gift Box",
+          120
+        ],
+        [
+          "Christmas Bell",
+          120
+        ],
+        [
+          "Santa Hat",
+          120
+        ]
+      ]
+    },
+    "Easter": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Easter",
+          120
+        ],
+        [
+          "Easter Egg",
+          180
+        ],
+        [
+          "Easter Bunny",
+          180
+        ],
+        [
+          "Spring Chick",
+          180
+        ]
+      ]
+    },
+    "Halloween": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Happy Halloween",
+          120
+        ],
+        [
+          "Jack-o'-lantern",
+          180
+        ],
+        [
+          "Halloween Ghost",
+          180
+        ],
+        [
+          "Flying Bats",
+          180
+        ]
+      ]
+    },
+    "Hanukkah": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Happy Hanukkah",
+          120
+        ],
+        [
+          "Hanukkah Menorah",
+          600
+        ],
+        [
+          "Dreidel",
+          120
+        ],
+        [
+          "Star of David",
+          120
+        ]
+      ]
+    },
+    "Independence Day": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Independence Day",
+          120
+        ],
+        [
+          "American Flag",
+          180
+        ],
+        [
+          "Patriotic Fireworks",
+          180
+        ],
+        [
+          "Liberty Bell",
+          180
+        ]
+      ]
+    },
+    "Memorial Day": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Memorial Day",
+          120
+        ],
+        [
+          "Memorial Flag",
+          180
+        ],
+        [
+          "Remembrance Star",
+          180
+        ],
+        [
+          "Memorial Poppy",
+          180
+        ]
+      ]
+    },
+    "New Year": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Happy New Year",
+          120
+        ],
+        [
+          "Fireworks",
+          300
+        ]
+      ]
+    },
+    "Solar": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "Total Solar Eclipse",
+          180
+        ],
+        [
+          "Partial Solar Eclipse",
+          180
+        ],
+        [
+          "Annular Solar Eclipse",
+          180
+        ],
+        [
+          "Spring Equinox",
+          180
+        ],
+        [
+          "Summer Solstice",
+          180
+        ],
+        [
+          "Autumn Equinox",
+          180
+        ],
+        [
+          "Winter Solstice",
+          180
+        ]
+      ]
+    },
+    "Spring": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "Cherry Blossom",
+          180
+        ],
+        [
+          "Fluttering Butterfly",
+          180
+        ],
+        [
+          "Spring Rain",
+          180
+        ],
+        [
+          "Growing Tulips",
+          180
+        ]
+      ]
+    },
+    "St Patrick": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST St Patrick",
+          120
+        ],
+        [
+          "Shamrock",
+          180
+        ],
+        [
+          "Pot of Gold",
+          180
+        ],
+        [
+          "Rainbow",
+          180
+        ]
+      ]
+    },
+    "Summer": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "Summer Sunshine",
+          180
+        ],
+        [
+          "Ocean Waves",
+          180
+        ],
+        [
+          "Sailing Boat",
+          180
+        ],
+        [
+          "Fireflies",
+          180
+        ]
+      ]
+    },
+    "Thanksgiving": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Happy Thanksgiving",
+          120
+        ],
+        [
+          "Thanksgiving Turkey",
+          180
+        ],
+        [
+          "Autumn Leaves",
+          180
+        ],
+        [
+          "Harvest Cornucopia",
+          180
+        ]
+      ]
+    },
+    "Valentine": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "ST Valentine",
+          120
+        ],
+        [
+          "Heart Pulse",
+          180
+        ],
+        [
+          "Cupid Arrow",
+          180
+        ],
+        [
+          "Valentine Rose",
+          180
+        ]
+      ]
+    },
+    "Winter": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "Snowfall",
+          300
+        ],
+        [
+          "Snowflake",
+          300
+        ],
+        [
+          "Snowman",
+          300
+        ]
+      ]
+    },
+    "Zodiac": {
+      "repeat": true,
+      "shuffle": false,
+      "slots": [
+        [
+          "$zodiac",
+          180
+        ]
+      ]
+    }
+  }
+}
