@@ -40,9 +40,36 @@ async def subscribe(hass,connection,msg):
     except ValueError as err:
         connection.send_error(msg["id"],"preview_unavailable",str(err))
 
+
+@websocket_api.websocket_command({vol.Required("type"):"matrix_display/controls",vol.Required("entity_id"):str})
+@websocket_api.async_response
+async def controls(hass,connection,msg):
+    """Discover existing control entities by config entry and stable unique ID."""
+    try:
+        coordinator=resolve(hass,connection,msg)
+        registry=er.async_get(hass)
+        anchor=registry.async_get(msg["entity_id"])
+        prefix=coordinator.renderer.data["mac"]+"_"
+        keys={"play":"button","stop":"button","play_playlist":"button",
+              "next_display_button":"button","resume_automatic":"button",
+              "renderer_enabled":"switch","auto":"switch"}
+        result={}
+        for entity in er.async_entries_for_config_entry(registry,anchor.config_entry_id):
+            if entity.platform!=DOMAIN or entity.disabled_by or not entity.unique_id.startswith(prefix):
+                continue
+            key=entity.unique_id[len(prefix):]
+            if keys.get(key)!=entity.domain:
+                continue
+            if connection.user.permissions.check_entity(entity.entity_id,"control"):
+                result[key]=entity.entity_id
+        connection.send_result(msg["id"],result)
+    except (ValueError,KeyError) as err:
+        connection.send_error(msg["id"],"controls_unavailable",str(err))
+
 def register(hass):
     marker=DOMAIN+"_preview_registered"
     if hass.data.get(marker): return
     websocket_api.async_register_command(hass,preview)
     websocket_api.async_register_command(hass,subscribe)
+    websocket_api.async_register_command(hass,controls)
     hass.data[marker]=True

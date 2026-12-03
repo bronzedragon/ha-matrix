@@ -13,7 +13,14 @@ views:
         entities:
           - switch.yard_west_matrix_renderer_enabled
           - select.yard_west_matrix_display
+          - number.yard_west_matrix_playback_duration
+          - button.yard_west_matrix_play
           - select.yard_west_matrix_playlist
+          - button.yard_west_matrix_play_playlist
+          - button.yard_west_matrix_next_display
+          - button.yard_west_matrix_stop
+          - switch.yard_west_matrix_playlist_repeat
+          - switch.yard_west_matrix_playlist_shuffle
           - sensor.yard_west_matrix_current_display
           - sensor.yard_west_matrix_playback_state
           - sensor.yard_west_matrix_rendering_fps
@@ -21,6 +28,7 @@ views:
         title: Scheduling
         entities:
           - switch.yard_west_matrix_automatic_scheduling
+          - button.yard_west_matrix_resume_automatic_scheduling
           - select.yard_west_matrix_scheduling_mode
           - sensor.yard_west_matrix_active_playlist
           - sensor.yard_west_matrix_active_operating_window
