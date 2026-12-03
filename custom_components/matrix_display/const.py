@@ -1,2 +1,2 @@
 DOMAIN = "matrix_display"
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "switch", "select", "number", "button"]

@@ -3,9 +3,12 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
+from .entity import RenderEntity
+from .registry import DISPLAYS
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([MatrixInfo(entry, key, label) for key,label in [('version','WLED firmware'),('count','Pixel count'),('dimensions','Matrix dimensions'),('matrix_mode','2D matrix mode'),('segment','Selected segment'),('segment_count','2D segment count')]])
+    async_add_entities([RenderSensor(entry,k,n) for k,n in [('playback_state','Playback state'),('registered_displays','Registered displays'),('fps','Rendering FPS'),('current_display','Current display')]])
 
 class MatrixInfo(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
@@ -31,3 +34,23 @@ class MatrixInfo(CoordinatorEntity, SensorEntity):
         if self.key == 'segment_count':
             return len(data['segments'])
         return data[self.key]
+
+class RenderSensor(RenderEntity, SensorEntity):
+    def __init__(self,entry,key,name):
+        super().__init__(entry,key,name)
+        self.key = key
+
+    @property
+    def native_value(self):
+        r = self.renderer
+        if self.key == "playback_state":
+            return r.state
+        if self.key == "registered_displays":
+            return len(DISPLAYS)
+        if self.key == "fps":
+            return round(r.fps,2)
+        return DISPLAYS[r.current].name if r.current else "None"
+
+    @property
+    def extra_state_attributes(self):
+        return {"last_error":self.renderer.error} if self.key=="playback_state" else None

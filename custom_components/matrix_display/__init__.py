@@ -7,6 +7,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from .const import DOMAIN, PLATFORMS
 from .wled import probe, geometry
+from .renderer import Renderer
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,9 +33,11 @@ async def async_setup_entry(hass, entry):
             raise UpdateFailed(str(err)) from err
     coordinator = DataUpdateCoordinator(hass, _LOGGER, name=DOMAIN, config_entry=entry, update_interval=timedelta(seconds=60), update_method=update)
     await coordinator.async_config_entry_first_refresh()
+    coordinator.renderer = Renderer(async_get_clientsession(hass), dict(entry.data), lambda: async_dispatcher_send(hass, f'{DOMAIN}_{entry.entry_id}'))
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 async def async_unload_entry(hass, entry):
+    await entry.runtime_data.renderer.authorize(False)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
