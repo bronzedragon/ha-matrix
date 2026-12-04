@@ -24,7 +24,10 @@ class Playback:
         self.now=now; self.anchors=anchors; self.providers=providers
         self.save=save or (lambda:None)
         settings=settings or {}
-        self.auto=False
+        self.r.enabled=settings.get("renderer_enabled") is True
+        self.auto=settings.get("auto") is True
+        self.persist_controls=None
+        self._shutdown_controls=None
         self.mode=settings.get("mode","Hybrid")
         self.offsets={**DEFAULT_OFFSETS,**settings.get("offsets",{})}
         self.enabled=set(settings.get("enabled",RULES))
@@ -41,7 +44,14 @@ class Playback:
     def changed(self): self.r.changed()
 
     def settings(self):
-        return {"mode":self.mode,"offsets":self.offsets,"enabled":sorted(self.enabled)}
+        renderer_enabled,auto=self._shutdown_controls if self._shutdown_controls is not None else (self.r.enabled,self.auto)
+        return {"mode":self.mode,"offsets":self.offsets,"enabled":sorted(self.enabled),"renderer_enabled":renderer_enabled,"auto":auto}
+
+    async def _save_controls(self):
+        if self.persist_controls is not None:
+            await self.persist_controls()
+        else:
+            self.save()
 
     def slots(self,name):
         if name not in self.library: raise ValueError("Playlist unavailable")
@@ -75,6 +85,7 @@ class Playback:
                 self.auto=False; self.override=True
                 await self._stop()
             await self.r.authorize(value)
+            await self._save_controls()
             self.changed()
 
     async def stop(self):
@@ -165,6 +176,7 @@ class Playback:
                 self.override=False; self.failed_key=None
             elif self.owner=="automatic":
                 await self._stop()
+            await self._save_controls()
             self.changed()
         await self.evaluate()
 
@@ -198,6 +210,8 @@ class Playback:
 
     async def shutdown(self):
         async with self.lock:
+            if self._shutdown_controls is None:
+                self._shutdown_controls=(self.r.enabled,self.auto)
             self.auto=False
             await self._stop()
             await self.r.authorize(False)

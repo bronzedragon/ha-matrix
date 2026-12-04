@@ -1,0 +1,3 @@
+# Playback switch persistence (v0.9.1)
+
+Renderer authorization and automatic scheduling are saved per config entry immediately after explicit switch changes. New installations and older settings without these keys default to Off. Missing or non-boolean flags are treated as Off. Disabling authorization still disables automatic scheduling. Enabling automatic scheduling alone does not permit writes. When both flags are restored On, eligible scheduled playback may start on reload or restart. Manual playback and manual override remain session-local. Shutdown stops playback and restores WLED without overwriting user preferences. On first upgrade from v0.9.0 set the switches once to establish stored values.

@@ -101,6 +101,7 @@ async def async_setup_entry(hass, entry):
     playback.save=lambda:store.async_delay_save(saved_settings,1)
     async def persist_notice():
         await store.async_save(saved_settings())
+    playback.persist_controls=persist_notice
     provider.persist=persist_notice
     provider.save=playback.save
     playback.reserve_notice=provider.reserve
