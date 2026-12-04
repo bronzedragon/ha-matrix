@@ -8,9 +8,9 @@ views:
         entity: select.yard_west_matrix_display
         playback_state: sensor.yard_west_matrix_playback_state
         fps: 15
-        show_grid: true
-        grid_width: 1
-        grid_color: 'rgba(255,255,255,0.12)'
+        pixel_shape: circle
+        pixel_size: 0.82
+        pixel_background: '#202020'
       - type: entities
         title: Playback
         entities:

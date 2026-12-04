@@ -10,3 +10,8 @@ jobs:
           python-version: '3.13'
       - run: python -m compileall -q custom_components
       - run: python -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check custom_components/matrix_display/frontend/matrix-adaptive-preview-card.js
+      - run: node --test tests/test_preview_card.cjs

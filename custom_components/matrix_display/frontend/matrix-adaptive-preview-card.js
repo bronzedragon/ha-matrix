@@ -20,7 +20,7 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
   setConfig(config) {
     if (!config || !config.entity || !config.playback_state) throw new Error("entity and playback_state are required");
     this._stop();
-    this._config=Object.assign({fps:15,show_controls:true,show_grid:true,grid_width:1,grid_color:"rgba(255,255,255,0.12)"},config);
+    this._config=Object.assign({fps:15,show_controls:true,pixel_shape:"circle",pixel_size:0.82,pixel_background:"#202020",show_grid:true,grid_width:5,grid_color:"#202020"},config);
     this._controls=null;this._controlsBusy=false;this._controlsGeneration++;this._controlRetryAt=0;
     this._signature="";
     this._mount();
@@ -164,13 +164,29 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
       const ctx=canvas.getContext("2d");
       if(!ctx)return;
       ctx.imageSmoothingEnabled=false;
-      ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
-      if(image)ctx.drawImage(image,0,0,cw,ch);
-      else for(let i=0;i<data.pixels.length;i++){
-        ctx.fillStyle="#"+data.pixels[i];
-        ctx.fillRect((i%w)*scale,Math.floor(i/w)*scale,scale,scale);
+      if(this._config.pixel_shape==="square"){
+        ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
+        if(image)ctx.drawImage(image,0,0,cw,ch);
+        else for(let i=0;i<data.pixels.length;i++){
+          ctx.fillStyle="#"+data.pixels[i];
+          ctx.fillRect((i%w)*scale,Math.floor(i/w)*scale,scale,scale);
+        }
+        this._drawGrid(ctx,w,h,scale);
+      }else{
+        let pixels=data.pixels;
+        if(image){
+          // Sample the centre of each logical pixel; do not magnify artwork into blobs.
+          const sample=document.createElement("canvas");
+          sample.width=w;sample.height=h;
+          const sc=sample.getContext("2d");
+          sc.imageSmoothingEnabled=false;
+          sc.fillStyle="#000";sc.fillRect(0,0,w,h);
+          sc.drawImage(image,0,0,w,h);
+          const rgba=sc.getImageData(0,0,w,h).data;
+          pixels=Array.from({length:w*h},(_,i)=>[rgba[4*i],rgba[4*i+1],rgba[4*i+2]].map(v=>v.toString(16).padStart(2,"0")).join(""));
+        }
+        this._drawDots(ctx,pixels,w,h,scale);
       }
-      this._drawGrid(ctx,w,h,scale);
       canvas.hidden=false;message.hidden=true;
     };
     if(valid&&data.png){
@@ -189,12 +205,26 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
     }
     this._status(label);
   }
+  _drawDots(ctx,pixels,w,h,scale) {
+    // WLED Peek style: one circular LED at the centre of every logical cell.
+    const requested=Number(this._config.pixel_size);
+    const ratio=Math.min(1,Math.max(0.1,Number.isFinite(requested)?requested:0.82));
+    ctx.fillStyle="#202020";
+    if(typeof this._config.pixel_background==="string")ctx.fillStyle=this._config.pixel_background;
+    ctx.fillRect(0,0,w*scale,h*scale);
+    for(let i=0;i<w*h;i++){
+      ctx.fillStyle="#"+pixels[i];
+      ctx.beginPath();
+      ctx.arc((i%w+0.5)*scale,(Math.floor(i/w)+0.5)*scale,ratio*scale/2,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
   _drawGrid(ctx,w,h,scale) {
     if(this._config.show_grid===false)return;
     const requested=Number(this._config.grid_width);
-    const line=Math.min(scale/2,Math.max(0,Number.isFinite(requested)?requested:1));
+    const line=Math.min(scale/2,Math.max(0,Number.isFinite(requested)?requested:5));
     if(!line)return;
-    ctx.fillStyle="rgba(255,255,255,0.12)";
+    ctx.fillStyle="#202020";
     if(typeof this._config.grid_color==="string")ctx.fillStyle=this._config.grid_color;
     for(let x=1;x<w;x++)ctx.fillRect(x*scale-line/2,0,line,h*scale);
     for(let y=1;y<h;y++)ctx.fillRect(0,y*scale-line/2,w*scale,line);
