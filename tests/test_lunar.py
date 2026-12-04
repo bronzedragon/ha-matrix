@@ -35,3 +35,27 @@ class LunarTests(unittest.TestCase):
                 pixels=m.lunar_frame(k,i,20,20)
                 self.assertEqual(len(pixels),400)
                 self.assertTrue(all(len(c)==6 and int(c,16)>=0 for c in pixels))
+    def test_terrain_and_palette(self):
+        self.assertEqual(len(m.TERRAIN),20)
+        self.assertTrue(all(len(row)==20 and set(row)<=set("01234567") for row in m.TERRAIN))
+        neutral=m.lunar_frame("lunar_named",0,20,20)
+        blue=m.lunar_frame("lunar_blue",0,20,20)
+        self.assertEqual([c!="000000" for c in neutral],[c!="000000" for c in blue])
+        self.assertGreaterEqual(len(set(neutral)),5)
+        self.assertEqual(neutral,m.lunar_frame("lunar_named",11,20,20))
+        self.assertGreater(sum(c!="000000" for c in m.lunar_frame("lunar_super",0,20,20)),sum(c!="000000" for c in neutral))
+    def test_eclipse_progression(self):
+        full=m.lunar_frame("lunar_named",0,20,20)
+        for key in ("lunar_partial","lunar_total"):
+            self.assertEqual(m.lunar_frame(key,0,20,20),full)
+            self.assertEqual(m.lunar_frame(key,23,20,20),full)
+            self.assertNotEqual(m.lunar_frame(key,11,20,20),full)
+        total=m.lunar_frame("lunar_total",11,20,20)
+        self.assertTrue(all(c in m.BLOOD for c in total))
+        partial=m.lunar_frame("lunar_partial",11,20,20)
+        self.assertTrue(any(c in m.PALETTES["lunar_named"][1:] for c in partial))
+    def test_harvest_rise(self):
+        early=m.lunar_frame("lunar_harvest",0,20,20)
+        late=m.lunar_frame("lunar_harvest",19,20,20)
+        self.assertLess(sum(c!="000000" for c in early),sum(c!="000000" for c in late))
+        self.assertEqual(late,m.lunar_frame("lunar_harvest",12,20,20))

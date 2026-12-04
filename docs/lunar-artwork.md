@@ -1,0 +1,3 @@
+# Lunar collection v0.9.0
+
+Seven existing lunar IDs and durations remain unchanged. Original hand-authored terrain uses clustered maria, brighter highlands and a southern crater impression inspired by the supplied pixel-art references. All variants share normalized geography. Supermoon is enlarged; Harvest rises then holds; partial eclipses use a grazing curved shadow; total eclipses use copper-red coloration. Eclipse timing and coloration are illustrative, not an ephemeris simulation. Provider eligibility, notifications and WLED restoration remain unchanged. Static previews use frame zero, including initial eclipse and Harvest frames. Physical artwork acceptance remains required.

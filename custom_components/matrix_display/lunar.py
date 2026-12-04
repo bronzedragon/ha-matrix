@@ -64,25 +64,75 @@ ART={key:LunarDisplay(name,(seconds,)*count) for key,name,count,seconds in (
     ("lunar_partial","Lunar Partial Eclipse",24,1.),
     ("lunar_total","Lunar Total Eclipse",24,1.),
 )}
+# Original stylized near-side terrain; not a scientific albedo map.
+TERRAIN = (
+    "00000000000000000000",
+    "00000056665555000000",
+    "00004556643355550000",
+    "00045544322234555000",
+    "00444332222234455500",
+    "04433223322334454550",
+    "04322233344334434550",
+    "43222345554333223455",
+    "43223356654332223455",
+    "43322345654332223345",
+    "54332233344343322345",
+    "55443322234454433445",
+    "56554332234554334445",
+    "05555433345554433350",
+    "05545544555444444550",
+    "05544555554435445550",
+    "00556656555445555500",
+    "00056676665545555000",
+    "00005566656555550000",
+    "00000055566555000000",
+)
+PALETTES = {
+    "lunar_named": ("000000","36383B","525459","727477","969895","BCBCB5","DEDED2","FFF7DF"),
+    "lunar_blue": ("000000","172139","263957","3D577E","6285AA","8CAFD1","B6D3ED","DCECFF"),
+    "lunar_super": ("000000","36383B","525459","727477","969895","BCBCB5","DEDED2","FFF7DF"),
+    "lunar_harvest": ("000000","3B2518","684024","955B2C","BF803B","DFA04F","F4C578","FFE1A4"),
+    "lunar_hunters": ("000000","382019","623021","8F4930","BB663C","DA8A50","EDAF72","FFD19A"),
+}
+UMBRA = ("000000","100D10","1A1518","251D20","34282A","453436","594345","705657")
+BLOOD = ("000000","210908","46150C","702310","9D3919","C45225","E97B3B","FFB063")
+
+def _terrain(dx,dy,radius):
+    x=max(0,min(19,round(9.5+dx/radius*9.5)))
+    y=max(0,min(19,round(9.5+dy/radius*9.5)))
+    return int(TERRAIN[y][x]) or 5
+
+def _blend(a,b,t):
+    return "".join(f"{round(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t):02X}" for i in (0,2,4))
+
 def lunar_frame(key,index,width,height):
+    """Shared lunar terrain and illustrative curved eclipse progression."""
+    index %= len(ART[key].durations)
     scale=min(width,height)/20
-    radius=(8.5 if key=="lunar_super" else 7.)*scale
-    cx=(width-1)/2; cy=(height-1)/2
-    if key=="lunar_harvest": cy+=(19-index)*.55*scale
+    radius=(9.35 if key=="lunar_super" else 8.25)*scale
+    cx=(width-1)/2
+    cy=(height-1)/2
+    if key=="lunar_harvest":
+        cy+=max(0,12-index)*1.45*scale
+    palette=PALETTES.get(key,PALETTES["lunar_named"])
+    eclipse=key in ("lunar_partial","lunar_total")
+    total=key=="lunar_total"
+    shadow_x=radius*(3.2-6.4*index/23)
+    shadow_y=radius*(0.0 if total else 1.40)
+    shadow_radius=radius*1.35
     result=[]
     for y in range(height):
         for x in range(width):
-            dx=x-cx; dy=y-cy; distance=math.hypot(dx,dy)
-            if distance>radius: result.append("000000"); continue
-            shade=.78+.22*math.sqrt(max(0,1-(distance/radius)**2))
-            rgb=(210,219,230)
-            if key=="lunar_blue": rgb=(65,135,255)
-            if key in ("lunar_harvest","lunar_hunters"): rgb=(255,175,63)
-            if key in ("lunar_partial","lunar_total"):
-                phase=1-abs(index-11.5)/11.5
-                offset=radius*(2.3-phase*(2.3 if key=="lunar_total" else 1.4))
-                if math.hypot(dx-offset,dy)<radius*1.1:
-                    rgb=(155,48,23) if key=="lunar_total" and phase>.84 else (24,25,30)
-            if (int(x/scale)*7+int(y/scale)*11)%19==0: shade*=.76
-            result.append("".join(f"{int(c*shade):02X}" for c in rgb))
+            dx=x-cx; dy=y-cy
+            if math.hypot(dx,dy)>radius:
+                result.append("000000")
+                continue
+            level=_terrain(dx,dy,radius)
+            color=palette[level]
+            if eclipse:
+                distance=math.hypot(dx-shadow_x,dy-shadow_y)
+                strength=max(0.,min(1.,(shadow_radius+radius*.18-distance)/(radius*.18)))
+                shadow=(BLOOD if total else UMBRA)[level]
+                color=_blend(color,shadow,strength)
+            result.append(color)
     return result
