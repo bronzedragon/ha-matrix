@@ -3,10 +3,11 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
+from .migration import MATRIX_DIAGNOSTICS
 from .entity import RenderEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([MatrixInfo(entry, key, label) for key,label in [('version','WLED firmware'),('count','Pixel count'),('dimensions','Matrix dimensions'),('matrix_mode','2D matrix mode'),('segment','Selected segment'),('segment_count','2D segment count')]])
+    async_add_entities([MatrixInfo(entry, key, label) for key,label in MATRIX_DIAGNOSTICS])
     async_add_entities([RenderSensor(entry,k,n) for k,n in [('playback_state','Playback state'),('registered_displays','Registered displays'),('fps','Rendering FPS'),('current_display','Current display')]])
 
     async_add_entities([ProviderSensor(entry,k,k.replace("_"," ").capitalize()) for k in ("registered_providers","available_providers","current_zodiac","moon_phase","hanukkah_start_date","hanukkah_night","hanukkah_candle_count","hanukkah_days_until","upcoming_solar_events","upcoming_lunar_events")])

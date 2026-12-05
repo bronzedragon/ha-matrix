@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — production pre-release candidate
+- Retire duplicate WLED firmware and LED count sensors, with exact per-entry registry cleanup.
+- Keep matrix geometry, scheduling, playback and astronomy diagnostics; retain direct pixel API and restoration.
+- Add migration and inventory regression coverage and update installation/cutover documentation.
+- Physical legacy cutover and release acceptance pending.
+
 ## 0.4.0
 - Bundle 75 original production displays, 652 stored pixel frames and 437 PNG previews across 16 collections.
 - Validate and load declarative JSON collections without executing YAML templates.

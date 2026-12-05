@@ -1,4 +1,4 @@
-"""Read-only Matrix device management."""
+"""Matrix playback, scheduling and controller geometry management."""
 from datetime import timedelta
 import asyncio
 import logging
@@ -6,6 +6,8 @@ import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from .const import DOMAIN, PLATFORMS
+from .migration import retired_entities
+from homeassistant.helpers import entity_registry as er
 from .wled import probe, geometry
 from .renderer import Renderer
 from .production import load_library
@@ -108,6 +110,10 @@ async def async_setup_entry(hass, entry):
     playback.finish_notice=provider.finish_notice
     coordinator.playback=playback
     entry.runtime_data = coordinator
+    registry = er.async_get(hass)
+    for entity_id in retired_entities(er.async_entries_for_config_entry(registry, entry.entry_id), entry.entry_id, entry.data['mac']):
+        registry.async_remove(entity_id)
+        _LOGGER.info("Retired duplicate WLED diagnostic %s; use native WLED entities", entity_id)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async def tick(_now):
         await playback.evaluate()
