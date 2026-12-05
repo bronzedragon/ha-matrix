@@ -2,7 +2,7 @@
 import base64
 from .production import read_preview
 from .registry import frame
-from . import hebrew, hanukkah_text
+from . import hebrew
 from .lunar import ART,lunar_frame,phase_frame,PHASE_ORDER
 
 async def static_preview(hass,renderer):
@@ -16,9 +16,6 @@ async def static_preview(hass,renderer):
     if key == hebrew.KEY:
         result['pixels'] = hebrew.pixels(hebrew.RIBBON_WIDTH)
         result['text'] = hebrew.TEXT
-    elif production and production.name == hanukkah_text.ENGLISH_NAME:
-        result['pixels'] = hanukkah_text.english_pixels(20)
-        result['text'] = hanukkah_text.ENGLISH_TEXT
     elif production and production.preview:
         data=await hass.async_add_executor_job(read_preview,production.preview)
         result["png"]=base64.b64encode(data).decode("ascii")

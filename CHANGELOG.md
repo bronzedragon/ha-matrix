@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.6
+- Restore original English native scrolling text definition from the immutable archive.
+- Hebrew uses FastLED Cloud palette 7 and uniform glyph color shifting one palette index per scroll step, matching WLED 16.0.1 original gradient-off mode. Nominal step 150 ms; independent palette phase across ribbon loops.
+
 ## 0.10.5
 - Both Hanukkah greetings use a shared shifting blue-white gradient.
 - English uses pixel rendering for matching colors, retaining ID and leftward motion. Hebrew retains its existing bitmap and rightward motion.

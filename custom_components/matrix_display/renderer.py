@@ -3,6 +3,7 @@ import asyncio
 import logging
 from .registry import DISPLAYS, frame, encode
 from .selection import ALL
+from . import hebrew
 from .lunar import ART, lunar_frame, phase_frame, PHASE_ORDER
 from .wled import normalize_host, identity, segments, geometry
 
@@ -186,7 +187,7 @@ class Renderer:
                     if production:
                         label, seconds = cycle[index]
                         # Original WLED tokens, including sequential single-color notation.
-                        pixels = production.pixels(label)
+                        pixels = encode(hebrew.pixels(sent)) if key == hebrew.KEY else production.pixels(label)
                         frame_count = len(cycle)
                     else:
                         pixels = encode(phase_pixels if phase_pixels is not None else lunar_frame(key,index,w,h) if key in ART else frame(key,index,w,h))

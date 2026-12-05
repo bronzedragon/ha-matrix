@@ -1,47 +1,26 @@
-"""Shared animated blue-white gradient for both Hanukkah greetings."""
-import math
-from .registry import encode
-WHITE = "FFFFFF"
-BLUE = "2468FF"
+"""WLED 16.0.1 scrolling text Cloud palette emulation (palette 7)."""
+# FastLED CloudColors_p, in original index order.
+CLOUD = ("0000FF",) + ("00008B",)*7 + ("0000FF","00008B","87CEEB","87CEEB","ADD8E6","FFFFFF","ADD8E6","87CEEB")
 BLACK = "000000"
-FRAME_MS = 120
-ENGLISH_NAME = "ST Happy Hanukkah"
-ENGLISH_TEXT = "Happy Hanukkah!"
-ENGLISH_RIBBON = (
-    "10001001110011110011110010001000001000100111001000101000101000101000100111001000101",
-    "10001001110011110011110010001000001000100111001000101000101000101000100111001000101",
-    "10001010001010001010001010001000001000101000101100101000101001001001001000101000101",
-    "10001010001010001010001010001000001000101000101100101000101001001001001000101000101",
-    "10001010001010001010001001010000001000101000101100101000101010001010001000101000101",
-    "10001010001010001010001001010000001000101000101100101000101010001010001000101000101",
-    "11111011111011110011110000100000001111101111101010101000101100001100001111101111101",
-    "11111011111011110011110000100000001111101111101010101000101100001100001111101111101",
-    "10001010001010000010000000100000001000101000101001101000101010001010001000101000101",
-    "10001010001010000010000000100000001000101000101001101000101010001010001000101000101",
-    "10001010001010000010000000100000001000101000101001101000101001001001001000101000100",
-    "10001010001010000010000000100000001000101000101001101000101001001001001000101000100",
-    "10001010001010000010000000100000001000101000101000100111001000101000101000101000101",
-)
+FRAME_MS = 150
 
-def gradient(row, index):
-    weight = (1+math.cos(2*math.pi*(row/12-index/32)))/2
-    return "".join(f"{round(a+(b-a)*weight):02X}" for a,b in zip((36,104,255),(255,255,255)))
+def cloud_color(index):
+    """Linear non-wrapping palette lookup; matches default solid palette blend policy."""
+    # LINEARBLEND_NOWRAP remaps the byte index to 0..239.
+    i = ((index & 255)*240)//256
+    slot, frac = divmod(i,16)
+    a,b = CLOUD[slot],CLOUD[min(slot+1,15)]
+    return "".join(f"{round((int(a[k:k+2],16)*(16-frac)+int(b[k:k+2],16)*frac)/16):02X}" for k in (0,2,4))
 
-def ribbon_pixels(ribbon, index, right=False):
+def ribbon_pixels(ribbon, index, right=True):
     width = len(ribbon[0])
-    index %= width+21
-    origin = -width+index if right else 20-index
+    offset = index % (width+21)
+    origin = -width+offset if right else 20-offset
+    color = cloud_color(index)
     out = [BLACK]*400
-    for row, pattern in enumerate(ribbon):
-        color = gradient(row,index)
-        for column, bit in enumerate(pattern):
-            x = origin+column
-            if bit == "1" and 0 <= x < 20:
-                out[(3+row)*20+x] = color
+    for row,pattern in enumerate(ribbon):
+        for column,bit in enumerate(pattern):
+            x=origin+column
+            if bit=="1" and 0<=x<20:
+                out[(3+row)*20+x]=color
     return out
-
-def english_pixels(index):
-    return ribbon_pixels(ENGLISH_RIBBON,index)
-
-def english_frames():
-    return {str(i):encode(english_pixels(i)) for i in range(len(ENGLISH_RIBBON[0])+21)}

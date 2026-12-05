@@ -29,8 +29,8 @@ class TestProduction(unittest.TestCase):
     def test_inventory(self):
         self.assertEqual(len(self.library),76)
         self.assertEqual(len({d.category for d in self.library.values()}),16)
-        self.assertEqual(sum(len(d.frames) for d in self.library.values() if d.key!=p.hebrew.KEY and d.name!=p.hanukkah_text.ENGLISH_NAME),652)
-        self.assertEqual(sum(d.native for d in self.library.values()),9)
+        self.assertEqual(sum(len(d.frames) for d in self.library.values() if d.key!=p.hebrew.KEY),652)
+        self.assertEqual(sum(d.native for d in self.library.values()),10)
 
     def test_dreidel(self):
         d = self.library['hanukkah_dreidel']
@@ -66,7 +66,7 @@ class TestProduction(unittest.TestCase):
                 self.assertTrue(d.native_settings['n'])
                 self.assertNotIn('id',d.native_settings)
                 self.assertNotIn('stop',d.native_settings)
-            elif d.key != p.hebrew.KEY and d.name != p.hanukkah_text.ENGLISH_NAME:
+            elif d.key != p.hebrew.KEY:
                 self.assertEqual(p.read_preview(d.preview)[:8],b'\x89PNG\r\n\x1a\n')
         with self.assertRaises(ValueError): p.read_preview('../manifest.json')
 
@@ -92,25 +92,21 @@ class TestProduction(unittest.TestCase):
         for i in range(h.FRAME_COUNT-1):
             a,b=h.pixels(i),h.pixels(i+1)
             for y in range(20):
-                self.assertEqual([c!=h.BLACK for c in a[y*20:y*20+19]],[c!=h.BLACK for c in b[y*20+1:y*20+20]])
+                self.assertEqual([c!=h.BLACK for c in a[y*20:y*20+19]], [c!=h.BLACK for c in b[y*20+1:y*20+20]])
         for i in range(h.FRAME_COUNT):
             p.validate_pixels(h.encode(h.pixels(i)))
-        self.assertGreater(len(set(h.pixels(h.RIBBON_WIDTH))),4)
+        self.assertEqual(set(h.pixels(h.RIBBON_WIDTH)),{h.BLACK,h.cloud_color(h.RIBBON_WIDTH)})
 
-    def test_shared_hanukkah_gradient(self):
-        g=p.hanukkah_text
-        self.assertEqual(g.gradient(0,0),g.WHITE)
-        self.assertEqual(g.gradient(0,16),g.BLUE)
-        self.assertNotEqual(g.gradient(0,0),g.gradient(0,8))
-        self.assertEqual(g.gradient(0,0),g.gradient(0,32))
-        d=next(d for d in self.library.values() if d.name==g.ENGLISH_NAME)
-        self.assertFalse(d.native)
-        self.assertEqual(d.frame_ms,p.hebrew.FRAME_MS)
-        self.assertEqual(g.english_pixels(0),[g.BLACK]*400)
-        self.assertEqual(g.english_pixels(len(g.ENGLISH_RIBBON[0])+20),[g.BLACK]*400)
-        for i in range(len(g.ENGLISH_RIBBON[0])+20):
-            a,b=g.english_pixels(i),g.english_pixels(i+1)
-            for y in range(20):
-                self.assertEqual([c!=g.BLACK for c in a[y*20+1:y*20+20]], [c!=g.BLACK for c in b[y*20:y*20+19]])
-            p.validate_pixels(g.encode(a))
-        self.assertGreater(len(set(g.english_pixels(20))),4)
+    def test_original_english_and_cloud(self):
+        from matrix_production_fixture.hanukkah_text import CLOUD, cloud_color
+        d=self.library['hanukkah_text']
+        self.assertTrue(d.native)
+        self.assertEqual(d.native_settings['pal'],7)
+        self.assertEqual(d.native_settings['sx'],128)
+        self.assertEqual(d.native_settings['o1'],False)
+        self.assertEqual(len(CLOUD),16)
+        self.assertEqual(cloud_color(0),'0000FF')
+        self.assertEqual(cloud_color(256),cloud_color(0))
+        self.assertNotEqual(cloud_color(20),cloud_color(0))
+        self.assertEqual(p.hebrew.FRAME_MS,150)
+        self.assertNotEqual(p.hebrew.pixels(30),p.hebrew.pixels(30+p.hebrew.FRAME_COUNT))

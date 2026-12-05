@@ -1,10 +1,9 @@
 """Hebrew bitmap text in visual RTL order, scrolling right."""
 from .registry import encode
-from .hanukkah_text import ribbon_pixels
+from .hanukkah_text import ribbon_pixels, FRAME_MS, cloud_color
 KEY = "hanukkah_text_hebrew"
 NAME = "ST Happy Hanukkah [א\"ב]"
 TEXT = "חנוכה שמח!"
-FRAME_MS = 120
 # Rasterized from Heebo Variable, weight 700, 19 px, RTL shaping.
 WHITE = "FFFFFF"
 BLUE = "2468FF"

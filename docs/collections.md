@@ -24,3 +24,6 @@ The Hebrew greeting now uses a 99 x 13 monochrome ribbon rendered from the suppl
 
 ## Shared Hanukkah gradient (v0.10.5)
 Both greetings use a 32-frame vertical cosine gradient from RGB 36,104,255 to 255,255,255. Color phase advances each 120 ms step. English uses a compact uppercase Latin bitmap instead of the native WLED effect, preserving its archive ID and name. Hebrew retains its existing bitmap. English scrolls left and Hebrew right. The archive and playlist slots remain unchanged. Both idle previews use cropped gradient frames.
+
+## Original Cloud color pattern (v0.10.6)
+Supersedes v0.10.5. English uses the unchanged archived native settings, pal=7, sx=128, ix=128, o1=false. WLED v16.0.1 FX.cpp scrolling text advances the palette index by one per scroll step, uses uniform character color when gradient is disabled, and maps speed 128 to about 150 ms. Hebrew emulates that behavior with the FastLED Cloud 16-entry palette and linear non-wrapping interpolation, preserving its rightward motion and bitmap. The palette phase continues independently of ribbon loops during playback. Controller palette blending, gamma, transitions and frame cadence may differ; physical comparison is required. Sources: https://github.com/wled/WLED/blob/v16.0.1/wled00/FX.cpp and https://fastled.io/docs/d3/d4f/group___predefined_palettes_ga87035362d30149da93d150cfd968bc61.html

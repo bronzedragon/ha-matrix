@@ -105,16 +105,3 @@ class TestProductionRenderer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(posts[-1]['bri'],100)
         self.assertFalse(posts[-1]['on'])
         self.assertEqual(renderer.state,'idle')
-
-    async def test_english_gradient_playback(self):
-        renderer=self.make()
-        renderer.enabled=True
-        d=next(d for d in self.library.values() if d.name==p.hanukkah_text.ENGLISH_NAME)
-        renderer.display=d.key
-        posts=self.fake_transport(renderer,5)
-        await renderer.play()
-        await renderer.task
-        self.assertEqual(posts[1]['seg'][0]['i'],d.pixels('0'))
-        self.assertEqual(posts[4]['seg'][0]['i'],d.pixels('3'))
-        self.assertFalse(posts[-1]['on'])
-        self.assertEqual(renderer.state,'idle')
