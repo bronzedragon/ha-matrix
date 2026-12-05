@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.4
+- Replace hand-drawn Hebrew lettering with a shaped bitmap rasterized from the supplied Heebo variable font at weight 700 and 19 px.
+- Retain RTL text, rightward movement, colors and playlist timing.
+
 ## 0.10.3
 - Add Hebrew Hanukkah greeting, visual RTL text scrolling right via Matrix pixels.
 - Retain English greeting and add a 120-second Hebrew slot.

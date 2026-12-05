@@ -18,3 +18,6 @@ The importer validates all frames and requires exactly 75 distinct display names
 
 ## Hebrew Hanukkah greeting (v0.10.3)
 The generated hanukkah_text_hebrew display preserves the original 75-display archive. Original bitmap glyphs render the Hebrew greeting in RTL visual order, punctuation at left, moving one column right every 120 ms. Blue and white on black, 14 pixels high, clipped to 20 x 20. No font upload or firmware change. Idle preview is a cropped frame; live preview streams the greeting. Both variants appear in the Hanukkah playlist, now 1080 seconds. Move the asset into the Hanukkah package in v0.11.0.
+
+## Heebo typography (v0.10.4)
+The Hebrew greeting now uses a 99 x 13 monochrome ribbon rendered from the supplied Heebo variable font, weight 700, 19 px, with Pillow/RAQM RTL shaping and coverage threshold 100/255. The bitmap is centered vertically with a one-pixel top/bottom difference, white upper rows and blue lower rows. 120 frames at 120 ms give a nominal 14.4-second cycle. No font file or font dependency is distributed. Heebo is licensed under SIL Open Font License 1.1 (https://scripts.sil.org/OFL). The original font is available from https://github.com/google/fonts/tree/main/ofl/heebo. The generated text image is an output of the font, not a redistributed font.

@@ -1,4 +1,4 @@
-# Matrix Display — v0.10.3 production pre-release candidate
+# Matrix Display — v0.10.4 production pre-release candidate
 
 Matrix Display extends Home Assistant's native WLED integration with seasonal artwork, native animation playback, weighted schedules, astronomical notifications and an authenticated adaptive preview. Based on Yard West Matrix v1.8.6.2. Physical migration acceptance is required before production release.
 

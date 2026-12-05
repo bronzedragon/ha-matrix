@@ -82,7 +82,11 @@ class TestProduction(unittest.TestCase):
     def test_hebrew_scroll(self):
         h=p.hebrew
         self.assertEqual(h.TEXT, '\u05d7\u05e0\u05d5\u05db\u05d4 \u05e9\u05de\u05d7!')
-        self.assertEqual(h.RIBBON[0][0], '1')
+        self.assertEqual(len(h.RIBBON),13)
+        self.assertEqual(h.RIBBON_WIDTH,99)
+        self.assertTrue(all(len(row)==99 for row in h.RIBBON))
+        self.assertEqual(h.RIBBON[0][:5], '01110')
+        self.assertEqual(h.FRAME_COUNT,120)
         self.assertEqual(h.pixels(0),[h.BLACK]*400)
         self.assertEqual(h.pixels(h.FRAME_COUNT-1),[h.BLACK]*400)
         for i in range(h.FRAME_COUNT-1):
