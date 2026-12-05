@@ -1,4 +1,4 @@
-# Matrix Display — v0.10.0 production pre-release candidate
+# Matrix Display — v0.10.1 production pre-release candidate
 
 Matrix Display extends Home Assistant's native WLED integration with seasonal artwork, native animation playback, weighted schedules, astronomical notifications and an authenticated adaptive preview. Based on Yard West Matrix v1.8.6.2. Physical migration acceptance is required before production release.
 
@@ -15,4 +15,4 @@ Disable legacy scheduling and stop legacy playback before enabling Matrix render
 75 original production displays, six diagnostics and seven lunar displays (88 on a compatible 20 × 20 matrix), 16 playlists and 16 schedules. Bundled library needs no legacy YAML at runtime. Native text uses WLED scrolling text; all eight Menorah nights and original Dreidel timing are preserved. Adaptive preview resource is installed automatically; refresh the browser after upgrades. See [dashboard](docs/dashboard.md), [scheduler](docs/scheduler.md), [providers](docs/providers.md), [notifications](docs/notifications.md), [collections](docs/collections.md) and [lunar artwork](docs/lunar-artwork.md).
 
 ## Roadmap
-v0.10.0 feature parity and migration testing (production pre-release); v0.11.0 dynamic brightness overrides; v1.0.0-rc1 multiple matrix controllers; v1.0.0 production release.
+v0.10.1 feature parity and migration testing (production pre-release); v0.11.0 dynamic brightness overrides; v1.0.0-rc1 multiple matrix controllers; v1.0.0 production release.

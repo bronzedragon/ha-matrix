@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from .registry import DISPLAYS, frame, encode
+from .selection import ALL
 from .lunar import ART, lunar_frame
 from .wled import normalize_host, identity, segments, geometry
 
@@ -21,7 +22,8 @@ class Renderer:
         self.night = "Auto"
         self.read_night = read_night or (lambda: None)
         self.enabled = False
-        self.display = "rgb"
+        self.theme = ALL
+        self.display = None
         self.duration = 20
         self.state = "idle"
         self.current = None
@@ -96,6 +98,8 @@ class Renderer:
             await self._stop()
 
     async def play(self):
+        if self.display is None:
+            raise ValueError("Select a display first")
         await self.play_slot(self.display,self.duration)
 
     async def play_slot(self,key,duration,text=None):

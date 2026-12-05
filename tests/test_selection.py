@@ -1,0 +1,66 @@
+import importlib
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock
+
+package=types.ModuleType("matrix_selection_fixture")
+package.__path__=[str(Path(__file__).resolve().parents[1]/"custom_components/matrix_display")]
+sys.modules[package.__name__]=package
+s=importlib.import_module(package.__name__+".selection")
+r=importlib.import_module(package.__name__+".renderer")
+p=importlib.import_module(package.__name__+".production")
+pl=importlib.import_module(package.__name__+".playlist")
+preview=importlib.import_module(package.__name__+".preview")
+
+class SelectionTests(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.library=p.load_library()
+    def make(self,size=20):
+        return r.Renderer(None,{"width":size,"height":size,"mac":"fixture","host":"matrix.local"},lambda:None,production=self.library)
+    async def test_defaults_and_catalog(self):
+        renderer=self.make()
+        self.assertIsNone(renderer.display)
+        self.assertEqual(renderer.theme,s.ALL)
+        self.assertEqual(len(renderer.displays),88)
+        self.assertEqual(len(s.options(renderer.displays,s.ALL)),89)
+        self.assertEqual(s.options(renderer.displays,s.ALL)[0],s.NONE)
+        self.assertEqual(len(s.themes(renderer.displays)),19)
+        self.assertEqual(s.themes(self.make(16).displays),[s.ALL,"Diagnostic"])
+        data=await preview.static_preview(None,renderer)
+        self.assertEqual(data["pixels"],["000000"]*400)
+    async def test_filter_and_reset(self):
+        renderer=self.make()
+        s.choose_theme(renderer,"Diagnostic")
+        self.assertEqual(s.options(renderer.displays,renderer.theme),[s.NONE,"RGB Color Cycle","Pixel Addressing","Checkerboard","Moving Pixel","Variable Timing","Scrolling Text"])
+        s.choose_display(renderer,"Checkerboard")
+        s.choose_theme(renderer,s.ALL)
+        self.assertEqual(renderer.display,"checker")
+        s.choose_theme(renderer,"Lunar")
+        self.assertIsNone(renderer.display)
+        self.assertEqual(len(s.options(renderer.displays,"Lunar")),8)
+        with self.assertRaises(ValueError): s.choose_display(renderer,"Checkerboard")
+        s.choose_display(renderer,"Lunar Blue Moon")
+        self.assertEqual(renderer.display,"lunar_blue")
+    async def test_none_stop_and_auto_independence(self):
+        renderer=self.make()
+        renderer.stop=AsyncMock()
+        renderer.play=AsyncMock()
+        playback=pl.Playback(renderer,pl.load_playlists(self.library),lambda:None,lambda now:{},lambda:(None,None,None),settings={"auto":True,"renderer_enabled":True})
+        self.assertIsNone(playback.selected)
+        await playback.manual_display()
+        renderer.stop.assert_awaited_once()
+        renderer.play.assert_not_awaited()
+        self.assertTrue(playback.override)
+        self.assertTrue(playback.auto and renderer.enabled)
+        playback.override=False
+        await playback.manual_playlist()
+        self.assertTrue(playback.override)
+        self.assertTrue(playback.slots("Christmas"))
+        self.assertEqual(len(playback.library),16)
+    async def test_no_selection_direct_play_rejected(self):
+        renderer=self.make()
+        renderer.enabled=True
+        with self.assertRaises(ValueError): await renderer.play()

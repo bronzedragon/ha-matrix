@@ -15,6 +15,7 @@ views:
         title: Playback
         entities:
           - switch.yard_west_matrix_renderer_enabled
+          - select.yard_west_matrix_theme
           - select.yard_west_matrix_display
           - number.yard_west_matrix_playback_duration
           - button.yard_west_matrix_play

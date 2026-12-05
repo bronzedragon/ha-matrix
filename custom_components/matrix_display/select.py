@@ -1,27 +1,42 @@
 """Native selection of diagnostic and production displays."""
 from homeassistant.components.select import SelectEntity
 from .entity import RenderEntity
+from .selection import NONE, ALL, themes, options, choose_theme, choose_display
+from homeassistant.exceptions import HomeAssistantError
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    entities = [DisplaySelect(entry,"display","Display")]
+    entities = [ThemeSelect(entry,"theme","Theme"), DisplaySelect(entry,"display","Display")]
     if "hanukkah_menorah" in entry.runtime_data.renderer.production:
         entities.append(HanukkahNightSelect(entry,"hanukkah_night","Hanukkah night"))
     if entry.runtime_data.playback.library:
         entities.extend([PlaylistSelect(entry,'playlist','Playlist'),ModeSelect(entry,'scheduling_mode','Scheduling mode')])
     async_add_entities(entities)
 
-class DisplaySelect(RenderEntity, SelectEntity):
+class ThemeSelect(RenderEntity, SelectEntity):
     @property
     def options(self):
-        return [d.name for d in self.renderer.displays.values()]
+        return themes(self.renderer.displays)
 
     @property
     def current_option(self):
-        return self.renderer.displays[self.renderer.display].name
+        return self.renderer.theme
 
     async def async_select_option(self, option):
-        self.renderer.display = next(k for k,d in self.renderer.displays.items() if d.name == option)
-        self.renderer.changed()
+        try: choose_theme(self.renderer, option)
+        except ValueError as err: raise HomeAssistantError(str(err)) from err
+
+class DisplaySelect(RenderEntity, SelectEntity):
+    @property
+    def options(self):
+        return options(self.renderer.displays, self.renderer.theme)
+
+    @property
+    def current_option(self):
+        return self.renderer.displays[self.renderer.display].name if self.renderer.display is not None else NONE
+
+    async def async_select_option(self, option):
+        try: choose_display(self.renderer, option)
+        except ValueError as err: raise HomeAssistantError(str(err)) from err
 
 class HanukkahNightSelect(RenderEntity, SelectEntity):
     _attr_options = ["Auto", "1", "2", "3", "4", "5", "6", "7", "8"]
@@ -38,13 +53,13 @@ class HanukkahNightSelect(RenderEntity, SelectEntity):
 
 class PlaylistSelect(RenderEntity,SelectEntity):
     @property
-    def options(self): return sorted(self.entry.runtime_data.playback.library)
+    def options(self): return [NONE, *sorted(self.entry.runtime_data.playback.library)]
     @property
-    def current_option(self): return self.entry.runtime_data.playback.selected
+    def current_option(self): return self.entry.runtime_data.playback.selected or NONE
     async def async_select_option(self,option):
         p=self.entry.runtime_data.playback
-        if option not in p.library: raise ValueError("Invalid playlist")
-        p.selected=option; p.changed()
+        if option != NONE and option not in p.library: raise HomeAssistantError("Invalid playlist")
+        p.selected=None if option == NONE else option; p.changed()
 
 class ModeSelect(RenderEntity,SelectEntity):
     _attr_options=["Priority","Weighted","Hybrid"]

@@ -31,7 +31,7 @@ class Playback:
         self.mode=settings.get("mode","Hybrid")
         self.offsets={**DEFAULT_OFFSETS,**settings.get("offsets",{})}
         self.enabled=set(settings.get("enabled",RULES))
-        self.selected="Christmas" if "Christmas" in library else next(iter(library),None)
+        self.selected=None
         self.repeat=True; self.shuffle=False
         self.owner="idle"; self.active=None; self.position=0; self.next_display=None
         self.plan=None; self.items=[]; self.override=False
@@ -95,6 +95,10 @@ class Playback:
 
     async def manual_display(self):
         async with self.lock:
+            if self.r.display is None:
+                self.override=True
+                await self._stop()
+                return
             if not self.r.enabled: raise ValueError("Enable renderer first")
             self.override=True
             await self._stop()
@@ -103,6 +107,10 @@ class Playback:
 
     async def manual_playlist(self):
         async with self.lock:
+            if self.selected is None:
+                self.override=True
+                await self._stop()
+                return
             if not self.r.enabled: raise ValueError("Enable renderer first")
             slots=self.slots(self.selected)
             self.override=True

@@ -6,8 +6,10 @@ from .lunar import ART,lunar_frame
 
 async def static_preview(hass,renderer):
     key=renderer.display
-    display=renderer.displays[key]
     w,h=renderer.data["width"],renderer.data["height"]
+    if key is None:
+        return {"mode":"static","display":"None / Off","width":w,"height":h,"pixels":["000000"]*(w*h)}
+    display=renderer.displays[key]
     result={"mode":"static","display":display.name,"width":w,"height":h}
     production=renderer.production.get(key)
     if production and production.preview:

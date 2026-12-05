@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+- Add native Theme selector, filtering existing Display options by collection.
+- Default Display and Playlist to None / Off, with safe Stop behavior when played.
+- Keep existing unique IDs, catalog counts, scheduling and live preview.
+
 ## 0.10.0 — production pre-release candidate
 - Retire duplicate WLED firmware and LED count sensors, with exact per-entry registry cleanup.
 - Keep matrix geometry, scheduling, playback and astronomy diagnostics; retain direct pixel API and restoration.
