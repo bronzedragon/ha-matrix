@@ -2,7 +2,7 @@
 import base64
 from .production import read_preview
 from .registry import frame
-from .lunar import ART,lunar_frame
+from .lunar import ART,lunar_frame,phase_frame,PHASE_ORDER
 
 async def static_preview(hass,renderer):
     key=renderer.display
@@ -17,6 +17,13 @@ async def static_preview(hass,renderer):
         result["png"]=base64.b64encode(data).decode("ascii")
     elif display.native:
         result["text"]=production.native_settings["n"] if production else "MATRIX TEST"
+    elif key == "lunar_phase":
+        phase=renderer.read_phase()
+        if phase in PHASE_ORDER:
+            result["pixels"]=phase_frame(phase,w,h,renderer.southern)
+            result["display"]="Lunar Phase · "+phase.replace("_"," ").title()
+        else:
+            result["text"]="Moon phase unavailable; enable the native Moon integration"
     elif key in ART:
         result["pixels"]=lunar_frame(key,0,w,h)
     else:

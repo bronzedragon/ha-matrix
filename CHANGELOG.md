@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2
+- Add current Lunar Phase artwork using native Moon integration; eight representative phases and hemisphere orientation.
+- Preserve existing lunar event notifications and schedules; 89 displays on compatible 20 × 20 panels.
+
 ## 0.10.1
 - Add native Theme selector, filtering existing Display options by collection.
 - Default Display and Playlist to None / Off, with safe Stop behavior when played.

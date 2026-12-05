@@ -2,7 +2,7 @@
 from urllib.parse import urlsplit
 
 RESOURCE_PATH = "/local/community/matrix-display/matrix-adaptive-preview-card.js"
-RESOURCE_URL = RESOURCE_PATH + "?v=0.10.1"
+RESOURCE_URL = RESOURCE_PATH + "?v=0.10.2"
 MANAGED_PATHS = {RESOURCE_PATH, "/local/matrix-adaptive-preview-card.js",
                  "/hacsfiles/matrix-display/matrix-adaptive-preview-card.js"}
 

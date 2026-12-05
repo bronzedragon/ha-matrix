@@ -81,6 +81,7 @@ async def async_setup_entry(hass, entry):
         async_get_clientsession(hass), dict(entry.data),
         lambda: async_dispatcher_send(hass, f'{DOMAIN}_{entry.entry_id}'),
         production=production, read_night=read_night, library_error=library_error,
+        read_phase=lambda: provider.moon, southern=hass.config.latitude < 0,
     )
     register(hass)
     coordinator.liveview=LiveView(coordinator.renderer)

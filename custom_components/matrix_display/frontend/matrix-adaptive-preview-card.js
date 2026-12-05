@@ -126,7 +126,8 @@ class MatrixAdaptivePreviewCard extends HTMLElement {
       this._stop();this._signature="";this._status("Matrix unavailable");return;
     }
     const playing=state.state==="playing";
-    const signature=(playing?"live":"static")+"|"+selected.state;
+    const phaseRefresh=(!playing&&selected.state==="Lunar Phase")?"|"+Math.floor(Date.now()/60000):"";
+    const signature=(playing?"live":"static")+"|"+selected.state+phaseRefresh;
     if(signature===this._signature) return;
     this._stop();this._signature=signature;this._busy=true;
     const generation=this._generation;

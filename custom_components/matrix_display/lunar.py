@@ -56,6 +56,7 @@ class LunarDisplay:
     native: bool=False
 
 ART={key:LunarDisplay(name,(seconds,)*count) for key,name,count,seconds in (
+    ("lunar_phase","Lunar Phase",1,1.),
     ("lunar_named","Lunar Named Full Moon",12,1.),
     ("lunar_blue","Lunar Blue Moon",12,1.),
     ("lunar_super","Lunar Supermoon",12,1.),
@@ -107,6 +108,8 @@ def _blend(a,b,t):
 
 def lunar_frame(key,index,width,height):
     """Shared lunar terrain and illustrative curved eclipse progression."""
+    if key == "lunar_phase":
+        raise ValueError("Lunar Phase requires the native Moon provider")
     index %= len(ART[key].durations)
     scale=min(width,height)/20
     radius=(9.35 if key=="lunar_super" else 8.25)*scale
@@ -135,4 +138,31 @@ def lunar_frame(key,index,width,height):
                 shadow=(BLOOD if total else UMBRA)[level]
                 color=_blend(color,shadow,strength)
             result.append(color)
+    return result
+
+# Eight categorical phases, supplied by Home Assistant's native Moon integration.
+PHASE_ORDER = ("new_moon", "waxing_crescent", "first_quarter", "waxing_gibbous",
+               "full_moon", "waning_gibbous", "last_quarter", "waning_crescent")
+
+def phase_frame(phase, width, height, southern=False):
+    """Render a representative phase, not a precise ephemeris illumination."""
+    if phase not in PHASE_ORDER:
+        raise ValueError("Moon phase unavailable; enable the native Moon integration")
+    angle = PHASE_ORDER.index(phase) * math.pi / 4
+    sx = math.sin(angle) * (-1 if southern else 1)
+    sz = -math.cos(angle)
+    radius = 8.25 * min(width,height)/20
+    result = []
+    for y in range(height):
+        for x in range(width):
+            dx = x-(width-1)/2
+            dy = y-(height-1)/2
+            u,v = dx/radius,dy/radius
+            if u*u+v*v > 1:
+                result.append("000000")
+                continue
+            z = math.sqrt(max(0,1-u*u-v*v))
+            lit = u*sx+z*sz > 1e-9
+            level = _terrain(-dx if southern else dx,-dy if southern else dy,radius)
+            result.append(PALETTES["lunar_named"][level] if lit else "000000")
     return result

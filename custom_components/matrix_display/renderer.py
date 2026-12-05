@@ -3,14 +3,14 @@ import asyncio
 import logging
 from .registry import DISPLAYS, frame, encode
 from .selection import ALL
-from .lunar import ART, lunar_frame
+from .lunar import ART, lunar_frame, phase_frame, PHASE_ORDER
 from .wled import normalize_host, identity, segments, geometry
 
 _LOGGER = logging.getLogger(__name__)
 RESTORE_KEYS = ("on","bri","fx","sx","ix","pal","col","n","frz","m12","c1","c2","c3","o1","o2","o3","si","sel")
 
 class Renderer:
-    def __init__(self, session, data, changed, *, production=None, read_night=None, library_error=None):
+    def __init__(self, session, data, changed, *, production=None, read_night=None, library_error=None, read_phase=None, southern=False):
         self.session = session
         self.data = data
         self.changed = changed
@@ -21,6 +21,8 @@ class Renderer:
         self.displays = {**DISPLAYS, **self.production, **(ART if self.production else {})}
         self.night = "Auto"
         self.read_night = read_night or (lambda: None)
+        self.read_phase = read_phase or (lambda: None)
+        self.southern = southern
         self.enabled = False
         self.theme = ALL
         self.display = None
@@ -110,6 +112,8 @@ class Renderer:
                 raise ValueError('Invalid notification text')
             if key not in self.displays:
                 raise ValueError("Display unavailable for configured geometry")
+            if key == "lunar_phase" and self.read_phase() not in PHASE_ORDER:
+                raise ValueError("Moon phase unavailable; enable the native Moon integration")
             production = self.production.get(key)
             night = None
             if production and production.kind == "nightly":
@@ -158,6 +162,7 @@ class Renderer:
                     raise ValueError("Scrolling Text effect not advertised")
             if self.stop_event.is_set():
                 return
+            phase_pixels = phase_frame(self.read_phase(),w,h,self.southern) if key == "lunar_phase" else None
             # Mark before sending: timeout may mean a write actually succeeded.
             wrote = True
             # Retain the opt-in 25% development brightness and existing segment geometry.
@@ -184,7 +189,7 @@ class Renderer:
                         pixels = production.pixels(label)
                         frame_count = len(cycle)
                     else:
-                        pixels = encode(lunar_frame(key,index,w,h) if key in ART else frame(key,index,w,h))
+                        pixels = encode(phase_pixels if phase_pixels is not None else lunar_frame(key,index,w,h) if key in ART else frame(key,index,w,h))
                         seconds = display.durations[index]
                         frame_count = len(display.durations)
                     await self.post({"tt":0,"seg":[{"id":sid,"i":pixels}]})

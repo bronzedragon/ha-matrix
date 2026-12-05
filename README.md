@@ -1,4 +1,4 @@
-# Matrix Display — v0.10.1 production pre-release candidate
+# Matrix Display — v0.10.2 production pre-release candidate
 
 Matrix Display extends Home Assistant's native WLED integration with seasonal artwork, native animation playback, weighted schedules, astronomical notifications and an authenticated adaptive preview. Based on Yard West Matrix v1.8.6.2. Physical migration acceptance is required before production release.
 
@@ -12,7 +12,7 @@ Use native WLED for lights, effects, firmware/update information, LED count, ele
 Disable legacy scheduling and stop legacy playback before enabling Matrix renderer authorization. Both authorization and automatic scheduling persist after they are explicitly set. Both On may resume eligible scheduled playback after restart. Never allow two playback engines to write the same controller. Restoration is best effort, not exact frozen pixels or elapsed effects. See [migration guide](docs/migration.md) before cutover.
 
 ## Library and dashboard
-75 original production displays, six diagnostics and seven lunar displays (88 on a compatible 20 × 20 matrix), 16 playlists and 16 schedules. Bundled library needs no legacy YAML at runtime. Native text uses WLED scrolling text; all eight Menorah nights and original Dreidel timing are preserved. Adaptive preview resource is installed automatically; refresh the browser after upgrades. See [dashboard](docs/dashboard.md), [scheduler](docs/scheduler.md), [providers](docs/providers.md), [notifications](docs/notifications.md), [collections](docs/collections.md) and [lunar artwork](docs/lunar-artwork.md).
+75 original production displays, six diagnostics and eight lunar displays (89 on a compatible 20 × 20 matrix), 16 playlists and 16 schedules. Bundled library needs no legacy YAML at runtime. Native text uses WLED scrolling text; all eight Menorah nights and original Dreidel timing are preserved. Adaptive preview resource is installed automatically; refresh the browser after upgrades. See [dashboard](docs/dashboard.md), [scheduler](docs/scheduler.md), [providers](docs/providers.md), [notifications](docs/notifications.md), [collections](docs/collections.md) and [lunar artwork](docs/lunar-artwork.md).
 
 ## Roadmap
 v0.10.1 feature parity and migration testing (production pre-release); v0.11.0 dynamic brightness overrides; v1.0.0-rc1 multiple matrix controllers; v1.0.0 production release.

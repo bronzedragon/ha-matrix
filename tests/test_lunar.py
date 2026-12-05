@@ -32,7 +32,7 @@ class LunarTests(unittest.TestCase):
     def test_frames(self):
         for k,d in m.ART.items():
             for i in range(len(d.durations)):
-                pixels=m.lunar_frame(k,i,20,20)
+                pixels=m.phase_frame("full_moon",20,20) if k=="lunar_phase" else m.lunar_frame(k,i,20,20)
                 self.assertEqual(len(pixels),400)
                 self.assertTrue(all(len(c)==6 and int(c,16)>=0 for c in pixels))
     def test_terrain_and_palette(self):
@@ -59,3 +59,16 @@ class LunarTests(unittest.TestCase):
         late=m.lunar_frame("lunar_harvest",19,20,20)
         self.assertLess(sum(c!="000000" for c in early),sum(c!="000000" for c in late))
         self.assertEqual(late,m.lunar_frame("lunar_harvest",12,20,20))
+
+    def test_phase_geometry(self):
+        phases=[m.phase_frame(phase,20,20) for phase in m.PHASE_ORDER]
+        counts=[sum(c!="000000" for c in pixels) for pixels in phases]
+        self.assertEqual(counts[0],0)
+        self.assertTrue(counts[0]<counts[1]<counts[2]<counts[3]<counts[4])
+        self.assertEqual(counts[1:4],list(reversed(counts[5:])))
+        self.assertEqual(phases[4],m.lunar_frame("lunar_named",0,20,20))
+        self.assertTrue(all(c=="000000" for i,c in enumerate(phases[2]) if i%20<10))
+        self.assertTrue(all(c=="000000" for i,c in enumerate(phases[6]) if i%20>=10))
+        south=m.phase_frame("first_quarter",20,20,True)
+        self.assertEqual(south,list(reversed(phases[2])))
+        with self.assertRaises(ValueError): m.phase_frame(None,20,20)

@@ -24,8 +24,8 @@ class SelectionTests(unittest.IsolatedAsyncioTestCase):
         renderer=self.make()
         self.assertIsNone(renderer.display)
         self.assertEqual(renderer.theme,s.ALL)
-        self.assertEqual(len(renderer.displays),88)
-        self.assertEqual(len(s.options(renderer.displays,s.ALL)),89)
+        self.assertEqual(len(renderer.displays),89)
+        self.assertEqual(len(s.options(renderer.displays,s.ALL)),90)
         self.assertEqual(s.options(renderer.displays,s.ALL)[0],s.NONE)
         self.assertEqual(len(s.themes(renderer.displays)),19)
         self.assertEqual(s.themes(self.make(16).displays),[s.ALL,"Diagnostic"])
@@ -40,7 +40,7 @@ class SelectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(renderer.display,"checker")
         s.choose_theme(renderer,"Lunar")
         self.assertIsNone(renderer.display)
-        self.assertEqual(len(s.options(renderer.displays,"Lunar")),8)
+        self.assertEqual(len(s.options(renderer.displays,"Lunar")),9)
         with self.assertRaises(ValueError): s.choose_display(renderer,"Checkerboard")
         s.choose_display(renderer,"Lunar Blue Moon")
         self.assertEqual(renderer.display,"lunar_blue")
@@ -64,3 +64,20 @@ class SelectionTests(unittest.IsolatedAsyncioTestCase):
         renderer=self.make()
         renderer.enabled=True
         with self.assertRaises(ValueError): await renderer.play()
+
+    async def test_phase_preview_and_provider_guard(self):
+        renderer=self.make()
+        renderer.enabled=True
+        s.choose_theme(renderer,"Lunar")
+        s.choose_display(renderer,"Lunar Phase")
+        renderer.get=AsyncMock()
+        renderer.post=AsyncMock()
+        with self.assertRaises(ValueError): await renderer.play()
+        renderer.get.assert_not_awaited()
+        renderer.post.assert_not_awaited()
+        data=await preview.static_preview(None,renderer)
+        self.assertIn("unavailable",data["text"])
+        renderer.read_phase=lambda:"waxing_crescent"
+        data=await preview.static_preview(None,renderer)
+        self.assertEqual(len(data["pixels"]),400)
+        self.assertIn("Waxing Crescent",data["display"])
