@@ -1,0 +1,36 @@
+# Matrix Display development roadmap
+
+Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). All 13 physical acceptance tests and both GitHub workflows passed. Legacy migration and rollback acceptance remain separate production-release requirements.
+
+## v0.11.0 — Remove hardcoded schedule times and weights (next)
+
+- Expose operating windows, absolute times, sunrise/sunset offsets, seasonal date ranges, holiday lead-in/lead-out windows, and per-schedule enablement through Home Assistant.
+- Make playlist and holiday weights, astronomical event weights, lookahead, notification cooldown and protected holiday priority configurable.
+- Store validated settings per controller; persist through restart and upgrade. Existing behavior becomes migration/reset defaults, not authoritative hardcoded runtime policy.
+- Support configuration import/export and reset to defaults.
+- Preserve renderer authorization, automatic scheduling preferences, manual override behavior, notification safeguards and existing entity IDs.
+
+## v0.12.0 — Decouple images and animations into installable sub-packages
+
+- Define versioned declarative collections with compatibility and integrity validation.
+- Support independent download, installation, update and removal, including community and local collections.
+- Dynamically register themes, displays, playlists and optional schedule defaults without overriding user scheduling policy.
+- Migrate all 84 non-diagnostic displays while retaining stable display IDs; keep six diagnostics in core.
+- Share installed artwork storage in preparation for multiple controllers.
+
+## v0.13.0 — Dynamic brightness overrides
+
+- Configurable default playback brightness, time and sunrise/sunset adjustments, ambient light sensor support, and per-theme/display/playlist overrides.
+- Manual brightness adjustment and safe restoration of original WLED brightness.
+
+## v1.0.0-rc1 — Multiple matrix controllers
+
+- Independent controller configuration, identity, scheduling, weights, brightness, playback and live previews.
+- Shared artwork storage, independent notification histories and controller failure isolation.
+
+## v1.0.0 — Production release
+
+- Complete regression, package management, and multiple-controller acceptance testing.
+- Verify legacy migration and rollback, final HACS/Hassfest validation, user and developer documentation, and stable GitHub release.
+
+Milestones are planned scope, not claims of completed implementation. This roadmap supersedes prior milestone numbering; integration version remains v0.10.6 until implementation changes.

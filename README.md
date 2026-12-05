@@ -15,4 +15,14 @@ Disable legacy scheduling and stop legacy playback before enabling Matrix render
 75 original production displays, one generated Hebrew greeting, six diagnostics and eight lunar displays (90 on a compatible 20 × 20 matrix), 16 playlists and 16 schedules. Bundled library needs no legacy YAML at runtime. Native text uses WLED scrolling text; Hebrew Hanukkah emulates the original Cloud palette using pixel rendering; all eight Menorah nights and original Dreidel timing are preserved. Adaptive preview resource is installed automatically; refresh the browser after upgrades. See [dashboard](docs/dashboard.md), [scheduler](docs/scheduler.md), [providers](docs/providers.md), [notifications](docs/notifications.md), [collections](docs/collections.md) and [lunar artwork](docs/lunar-artwork.md).
 
 ## Roadmap
-v0.10.1 feature parity and migration testing (production pre-release); v0.11.0 installable artwork packages; v0.12.0 dynamic brightness overrides; v1.0.0-rc1 multiple matrix controllers; v1.0.0 production release.
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| v0.10.6 | Production pre-release baseline | Accepted |
+| v0.11.0 | Remove hardcoded schedule times and weights | Next |
+| v0.12.0 | Decouple images and animations into installable sub-packages | Planned |
+| v0.13.0 | Dynamic brightness overrides | Planned |
+| v1.0.0-rc1 | Multiple matrix controllers | Planned |
+| v1.0.0 | Production release | Planned |
+
+See [development roadmap](docs/roadmap.md) for milestone scope and acceptance requirements.
