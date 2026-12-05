@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.5
+- Both Hanukkah greetings use a shared shifting blue-white gradient.
+- English uses pixel rendering for matching colors, retaining ID and leftward motion. Hebrew retains its existing bitmap and rightward motion.
+
 ## 0.10.4
 - Replace hand-drawn Hebrew lettering with a shaped bitmap rasterized from the supplied Heebo variable font at weight 700 and 19 px.
 - Retain RTL text, rightward movement, colors and playlist timing.

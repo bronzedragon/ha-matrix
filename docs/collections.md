@@ -21,3 +21,6 @@ The generated hanukkah_text_hebrew display preserves the original 75-display arc
 
 ## Heebo typography (v0.10.4)
 The Hebrew greeting now uses a 99 x 13 monochrome ribbon rendered from the supplied Heebo variable font, weight 700, 19 px, with Pillow/RAQM RTL shaping and coverage threshold 100/255. The bitmap is centered vertically with a one-pixel top/bottom difference, white upper rows and blue lower rows. 120 frames at 120 ms give a nominal 14.4-second cycle. No font file or font dependency is distributed. Heebo is licensed under SIL Open Font License 1.1 (https://scripts.sil.org/OFL). The original font is available from https://github.com/google/fonts/tree/main/ofl/heebo. The generated text image is an output of the font, not a redistributed font.
+
+## Shared Hanukkah gradient (v0.10.5)
+Both greetings use a 32-frame vertical cosine gradient from RGB 36,104,255 to 255,255,255. Color phase advances each 120 ms step. English uses a compact uppercase Latin bitmap instead of the native WLED effect, preserving its archive ID and name. Hebrew retains its existing bitmap. English scrolls left and Hebrew right. The archive and playlist slots remain unchanged. Both idle previews use cropped gradient frames.

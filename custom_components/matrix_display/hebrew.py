@@ -1,5 +1,6 @@
 """Hebrew bitmap text in visual RTL order, scrolling right."""
 from .registry import encode
+from .hanukkah_text import ribbon_pixels
 KEY = "hanukkah_text_hebrew"
 NAME = "ST Happy Hanukkah [א\"ב]"
 TEXT = "חנוכה שמח!"
@@ -27,14 +28,7 @@ RIBBON_WIDTH = len(RIBBON[0])
 FRAME_COUNT = RIBBON_WIDTH + 21
 
 def pixels(index):
-    origin = -RIBBON_WIDTH + index % FRAME_COUNT
-    out = [BLACK] * 400
-    for row, pattern in enumerate(RIBBON):
-        for column, bit in enumerate(pattern):
-            x = origin + column
-            if bit == "1" and 0 <= x < 20:
-                out[(3 + row) * 20 + x] = WHITE if row < 7 else BLUE
-    return out
+    return ribbon_pixels(RIBBON,index,right=True)
 
 def encoded_frames():
     return {str(i): encode(pixels(i)) for i in range(FRAME_COUNT)}
