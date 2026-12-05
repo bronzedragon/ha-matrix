@@ -4,7 +4,10 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 
 ## v0.11.0 — Remove hardcoded schedule times and weights (next)
 
-- Expose operating windows, absolute times, sunrise/sunset offsets, seasonal date ranges, holiday lead-in/lead-out windows, and per-schedule enablement through Home Assistant.
+- Expose independent Start/Stop selectors: fixed time, sunrise, sunset, sunrise plus/minus duration, sunset plus/minus duration. No separate global offset controls. Support overnight windows.
+- Discover native Season sensor instances and select the authoritative astronomical or meteorological source. No hardcoded seasonal dates.
+- Discover native Holiday calendar instances and map exact calendar event summaries to holiday playlists. No hardcoded civil holiday dates or fallback calculations. Jewish Calendar remains authoritative for Hanukkah nights.
+- Expose holiday lead-in/lead-out windows and per-schedule enablement through Home Assistant. Missing or unavailable providers make only dependent schedules ineligible.
 - Make playlist and holiday weights, astronomical event weights, lookahead, notification cooldown and protected holiday priority configurable.
 - Store validated settings per controller; persist through restart and upgrade. Existing behavior becomes migration/reset defaults, not authoritative hardcoded runtime policy.
 - Support configuration import/export and reset to defaults.
