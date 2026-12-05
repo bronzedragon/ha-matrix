@@ -27,9 +27,9 @@ class TestProduction(unittest.TestCase):
             self.assertEqual(sum(n.endswith('.png') for n in z.namelist()),437)
 
     def test_inventory(self):
-        self.assertEqual(len(self.library),75)
+        self.assertEqual(len(self.library),76)
         self.assertEqual(len({d.category for d in self.library.values()}),16)
-        self.assertEqual(sum(len(d.frames) for d in self.library.values()),652)
+        self.assertEqual(sum(len(d.frames) for d in self.library.values() if d.key!=p.hebrew.KEY),652)
         self.assertEqual(sum(d.native for d in self.library.values()),10)
 
     def test_dreidel(self):
@@ -66,7 +66,7 @@ class TestProduction(unittest.TestCase):
                 self.assertTrue(d.native_settings['n'])
                 self.assertNotIn('id',d.native_settings)
                 self.assertNotIn('stop',d.native_settings)
-            else:
+            elif d.key != p.hebrew.KEY:
                 self.assertEqual(p.read_preview(d.preview)[:8],b'\x89PNG\r\n\x1a\n')
         with self.assertRaises(ValueError): p.read_preview('../manifest.json')
 
@@ -78,3 +78,17 @@ class TestProduction(unittest.TestCase):
     def test_invalid_pixel_stream(self):
         for invalid in ([0,399,'000000'],[0,401,'000000'],[0,400,'oops!!']):
             with self.assertRaises(ValueError): p.validate_pixels(invalid)
+
+    def test_hebrew_scroll(self):
+        h=p.hebrew
+        self.assertEqual(h.TEXT, '\u05d7\u05e0\u05d5\u05db\u05d4 \u05e9\u05de\u05d7!')
+        self.assertEqual(h.RIBBON[0][0], '1')
+        self.assertEqual(h.pixels(0),[h.BLACK]*400)
+        self.assertEqual(h.pixels(h.FRAME_COUNT-1),[h.BLACK]*400)
+        for i in range(h.FRAME_COUNT-1):
+            a,b=h.pixels(i),h.pixels(i+1)
+            for y in range(20):
+                self.assertEqual(a[y*20:y*20+19],b[y*20+1:y*20+20])
+        for i in range(h.FRAME_COUNT):
+            p.validate_pixels(h.encode(h.pixels(i)))
+        self.assertEqual(set(h.pixels(h.RIBBON_WIDTH)),{h.BLACK,h.WHITE,h.BLUE})

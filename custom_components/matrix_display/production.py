@@ -6,6 +6,7 @@ import random
 import re
 from zipfile import ZipFile
 from .legacy_import import COLLECTIONS, NATIVE_KEYS, validate_pixels
+from . import hebrew
 
 ARCHIVE = Path(__file__).parent / 'collections' / 'production_library.zip'
 PREFIX = 'matrix_display_collections/'
@@ -118,6 +119,13 @@ def load_library(path=ARCHIVE):
                 names.add(display.name)
     if len(result) != 75:
         raise ValueError('Production display count mismatch')
+    frames = hebrew.encoded_frames()
+    if hebrew.KEY in result or hebrew.NAME in names:
+        raise ValueError('Duplicate Hebrew display')
+    for tokens in frames.values():
+        validate_pixels(tokens)
+    result[hebrew.KEY] = ProductionDisplay(hebrew.KEY, hebrew.NAME, 'hanukkah', 'animation',
+        tuple(frames), frames, hebrew.FRAME_MS, {}, {}, {}, {}, None)
     return result
 
 

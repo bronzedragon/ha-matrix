@@ -35,7 +35,7 @@ class TestProductionRenderer(unittest.IsolatedAsyncioTestCase):
 
     async def test_catalog_and_authorization(self):
         renderer=self.make()
-        self.assertEqual(len(renderer.displays),89)
+        self.assertEqual(len(renderer.displays),90)
         self.assertEqual(len(self.make(16).displays),6)
         self.assertFalse(renderer.enabled)
         with self.assertRaises(ValueError): await renderer.play()
@@ -91,3 +91,17 @@ class TestProductionRenderer(unittest.IsolatedAsyncioTestCase):
         await renderer.task
         self.assertEqual(posts[1]["seg"][0]["i"],r.encode(r.phase_frame("first_quarter",20,20)))
         self.assertFalse(posts[-1]["on"])
+
+    async def test_hebrew_playback_restore(self):
+        renderer=self.make()
+        renderer.enabled=True
+        renderer.display=p.hebrew.KEY
+        posts=self.fake_transport(renderer,5)
+        await renderer.play()
+        await renderer.task
+        d=self.library[p.hebrew.KEY]
+        self.assertEqual(posts[1]['seg'][0]['i'],d.pixels('0'))
+        self.assertEqual(posts[4]['seg'][0]['i'],d.pixels('3'))
+        self.assertEqual(posts[-1]['bri'],100)
+        self.assertFalse(posts[-1]['on'])
+        self.assertEqual(renderer.state,'idle')

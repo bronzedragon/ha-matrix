@@ -15,3 +15,6 @@ zip -r custom_components/matrix_display/collections/production_library.zip matri
 ```
 
 The importer validates all frames and requires exactly 75 distinct display names in 16 collections. It does not alter source files or execute expressions. It writes to a new directory atomically. When intentionally replacing the archive, regenerate its expected SHA-256 in tests/test_production.py and rerun tests. Runtime uses the bundled ZIP directly, without extraction. Manual playback is limited to 20 × 20 for original artwork; there is no resampling. WLED physical playback and HA platform behavior require acceptance testing.
+
+## Hebrew Hanukkah greeting (v0.10.3)
+The generated hanukkah_text_hebrew display preserves the original 75-display archive. Original bitmap glyphs render the Hebrew greeting in RTL visual order, punctuation at left, moving one column right every 120 ms. Blue and white on black, 14 pixels high, clipped to 20 x 20. No font upload or firmware change. Idle preview is a cropped frame; live preview streams the greeting. Both variants appear in the Hanukkah playlist, now 1080 seconds. Move the asset into the Hanukkah package in v0.11.0.

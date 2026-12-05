@@ -29,7 +29,7 @@ class MigrationTests(unittest.TestCase):
     def test_playlist_catalog_parity(self):
         library=p.load_library()
         playlists=play.load_playlists(library)
-        self.assertEqual(len(library),75)
+        self.assertEqual(len(library),76)
         self.assertEqual(len(playlists),16)
         self.assertEqual(set(playlists),set(play.RULES))
         names={d.name for d in library.values()}
