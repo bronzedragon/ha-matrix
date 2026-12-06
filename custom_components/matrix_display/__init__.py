@@ -129,6 +129,7 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     entry.runtime_data.providers.closed=True
+    entry.runtime_data.providers.calendar_sources.close()
     await entry.runtime_data.liveview.close()
     await entry.runtime_data.playback.shutdown()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

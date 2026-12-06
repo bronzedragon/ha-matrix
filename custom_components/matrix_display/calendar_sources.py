@@ -1,0 +1,102 @@
+"""Read-only native Season/Holiday discovery and isolated calendar cache."""
+import asyncio
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+SEASONS = frozenset(("spring","summer","autumn","winter"))
+TTL = timedelta(hours=7)
+QUERY_DAYS = 368  # Covers the maximum 366-day schedule expansion plus overnight windows.
+
+def discover(entries, platform, domain):
+    """Return enabled registry entities, including temporarily unavailable sources."""
+    return tuple(sorted(e.entity_id for e in entries if e.platform==platform
+                        and e.domain==domain and not e.disabled_by))
+
+def available(state):
+    return state is not None and state.state not in ("unknown","unavailable")
+
+def normalize(records):
+    """Holiday calendar events are all-day; preserve exact summaries and exclusive ends."""
+    if not isinstance(records,list):
+        raise ValueError("Invalid calendar result")
+    result=set()
+    for record in records:
+        try:
+            summary=record["summary"]
+            start=date.fromisoformat(record["start"])
+            end=date.fromisoformat(record["end"])
+            if isinstance(summary,str) and summary.strip() and start<end:
+                result.add((summary,start.isoformat(),end.isoformat()))
+        except (KeyError,TypeError,ValueError):
+            continue
+    return tuple(sorted(result,key=lambda row:(row[1],row[0],row[2])))
+
+@dataclass(frozen=True)
+class CachedCalendar:
+    records: tuple
+    fetched: datetime
+    start: date
+    end: date
+
+class CalendarSources:
+    def __init__(self, entries, state, events, now):
+        self.entries=entries; self.state=state; self.events=events; self.now=now
+        self.cache={}; self.errors={}; self.lock=asyncio.Lock(); self.closed=False
+
+    def choices(self, platform):
+        if platform not in ("season","holiday"):
+            raise ValueError("Invalid provider")
+        return discover(self.entries(),platform,"sensor" if platform=="season" else "calendar")
+
+    def season(self, entity_id):
+        if entity_id not in self.choices("season"): return None
+        state=self.state(entity_id)
+        if not available(state): return None
+        value=state.state.casefold()
+        return value if value in SEASONS else None
+
+    def calendar(self, entity_id, day=None):
+        if entity_id not in self.choices("holiday") or not available(self.state(entity_id)):
+            return None
+        cached=self.cache.get(entity_id)
+        now=self.now()
+        if not cached or not timedelta(0)<=now-cached.fetched<TTL:
+            return None
+        if day is not None and not (cached.start<=day<cached.end):
+            return None
+        return cached
+
+    def records(self, entity_id, day=None):
+        cached=self.calendar(entity_id,day)
+        if cached is None: return None
+        return [{"summary":s,"start":a,"end":b} for s,a,b in cached.records]
+
+    def summaries(self, entity_id):
+        cached=self.calendar(entity_id)
+        return tuple(sorted({row[0] for row in cached.records},key=str.casefold)) if cached else ()
+
+    async def refresh(self, selected=None):
+        async with self.lock:
+            if self.closed: return
+            ids=set(self.choices("holiday"))
+            for key in set(self.cache)|set(self.errors):
+                if key not in ids:
+                    self.cache.pop(key,None); self.errors.pop(key,None)
+            if selected is not None: ids.intersection_update(selected)
+            midnight=self.now().replace(hour=0,minute=0,second=0,microsecond=0)
+            start=midnight-timedelta(days=QUERY_DAYS)
+            end=midnight+timedelta(days=QUERY_DAYS+1)
+            for eid in sorted(ids):
+                if self.closed: return
+                try:
+                    if not available(self.state(eid)): raise ValueError("Calendar unavailable")
+                    async with asyncio.timeout(60):
+                        records=normalize(await self.events(eid,start,end))
+                    if self.closed: return
+                    self.cache[eid]=CachedCalendar(records,self.now(),start.date(),end.date())
+                    self.errors.pop(eid,None)
+                except Exception as err:
+                    self.cache.pop(eid,None); self.errors[eid]=str(err)
+
+    def close(self):
+        self.closed=True; self.cache.clear(); self.errors.clear()

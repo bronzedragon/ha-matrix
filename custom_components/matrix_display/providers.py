@@ -4,6 +4,7 @@ from datetime import datetime,timedelta
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
+from .calendar_sources import CalendarSources
 from .lunar import FILTERS,parse_event,eligible
 from .notifications import SOLAR_FILTERS,solar_events,lunar_events,choose,clean_history
 
@@ -25,6 +26,8 @@ class Providers:
         self.last_notice=clean_history(settings.get('notification_history',{}),dt_util.utcnow())
         self.active_notice=None
         self.closed=False
+        self.calendar_sources=CalendarSources(lambda:er.async_get(hass).entities.values(),
+            hass.states.get,self.events,dt_util.now)
 
     def states(self,platform,domain):
         for e in sorted(er.async_get(self.hass).entities.values(),key=lambda e:e.entity_id):
@@ -107,6 +110,11 @@ class Providers:
                     self.fresh[key]=dt_util.utcnow(); self.errors.pop(key,None)
                 except Exception as err:
                     self.errors[key]=str(err); self.fresh.pop(key,None)
+            if not self.closed: self.changed()
+
+    async def refresh_calendar_sources(self,selected=None):
+        if not self.closed:
+            await self.calendar_sources.refresh(selected)
             if not self.closed: self.changed()
 
     def lunar_candidates(self):
