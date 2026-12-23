@@ -3,8 +3,8 @@ import asyncio
 import json
 from pathlib import Path
 import random
-from datetime import timedelta
-from .schedule_rules import RULES, DEFAULT_OFFSETS, candidates, choose
+from .schedule_rules import RULES, DEFAULT_OFFSETS, candidates
+from .programming import make_plan, build_programs, current_index, skip_program, remaining, Program
 from .notifications import stages
 
 def load_playlists(production):
@@ -31,21 +31,33 @@ class Playback:
         self.mode=settings.get("mode","Hybrid")
         self.offsets={**DEFAULT_OFFSETS,**settings.get("offsets",{})}
         self.enabled=set(settings.get("enabled",RULES))
+        factors=settings.get("airtime_factors",{})
+        if not isinstance(factors,dict): factors={}
+        self.airtime_factors={n:(factors[n] if type(factors.get(n)) is int and
+                                  1<=factors[n]<=1000 else 100)
+                              for n in library if n!="Solar"}
         self.selected=None
         self.repeat=True; self.shuffle=False
         self.owner="idle"; self.active=None; self.position=0; self.next_display=None
         self.plan=None; self.items=[]; self.override=False
         self.task=None; self.lock=asyncio.Lock(); self.failed_key=None
         self.advance=False
+        self.programs=[]; self.program_catalog={}; self.current_program=None
+        self.pending_programming=None; self.airtime_observed={}
+        self.schedule_errors={}
+        self.programming_changed=lambda:None
         self.notice=lambda plan,displays,solar_enabled:None
         self.reserve_notice=None
         self.finish_notice=lambda:None
 
-    def changed(self): self.r.changed()
+    def changed(self):
+        self.r.changed()
+        self.programming_changed()
 
     def settings(self):
         renderer_enabled,auto=self._shutdown_controls if self._shutdown_controls is not None else (self.r.enabled,self.auto)
-        return {"mode":self.mode,"offsets":self.offsets,"enabled":sorted(self.enabled),"renderer_enabled":renderer_enabled,"auto":auto}
+        return {"mode":self.mode,"offsets":self.offsets,"enabled":sorted(self.enabled),"renderer_enabled":renderer_enabled,"auto":auto,
+                "airtime_factors":self.airtime_factors.copy()}
 
     async def _save_controls(self):
         if self.persist_controls is not None:
@@ -77,6 +89,7 @@ class Playback:
             except asyncio.CancelledError: pass
         await self.r.stop()
         self.active=None; self.position=0; self.next_display=None
+        self.current_program=None; self.pending_programming=None
         self.owner="idle"; self.changed()
 
     async def authorize(self,value):
@@ -123,52 +136,132 @@ class Playback:
         self.changed()
 
     async def run(self,name,slots,owner,plan):
+        """Existing manual playlist playback; automatic uses the program guide."""
         try:
             while True:
                 order=list(slots)
-                repeat=self.library[name]["repeat"] if owner=="automatic" else self.repeat
-                shuffle=self.library[name]["shuffle"] if owner=="automatic" else self.shuffle
-                if shuffle: random.shuffle(order)
+                if self.shuffle: random.shuffle(order)
                 for index,(key,seconds) in enumerate(order):
-                    if plan:
-                        remaining=(plan["end"]-self.now()).total_seconds()
-                        if remaining<=2: return
-                        seconds=min(seconds,max(1,int(remaining)-1))
                     self.position=index+1
-                    following=order[index+1] if index+1<len(order) else order[0] if repeat else None
+                    following=order[index+1] if index+1<len(order) else order[0] if self.repeat else None
                     self.next_display=self.r.displays[following[0]].name if following else None
                     self.advance=False
                     await self.r.play_slot(key,seconds)
                     self.changed()
                     await asyncio.shield(self.r.task)
-                    if self.r.error:
-                        if plan: self.failed_key=plan["key"]
-                        return
-                    if owner=="automatic" and self.auto and self.r.enabled and not self.override and not self.advance:
-                        notice=self.notice(plan,self.r.displays,"Solar" in self.enabled)
-                        if notice and self.reserve_notice:
-                            try:
-                                await self.reserve_notice(notice)
-                            except Exception:
-                                notice=None
-                            if notice:
-                                try:
-                                    for display,duration,text in stages(notice,self.now()):
-                                        if self.override or not self.auto or not self.r.enabled or self.advance or (plan["end"]-self.now()).total_seconds()<duration+2: break
-                                        await self.r.play_slot(display,duration,text)
-                                        await asyncio.shield(self.r.task)
-                                        if self.r.error:
-                                            self.failed_key=plan["key"]; return
-                                finally:
-                                    self.finish_notice()
-                if not repeat: return
+                    if self.r.error: return
+                if not self.repeat: return
         except asyncio.CancelledError:
             raise
         except Exception as err:
             self.r.error=str(err); self.r.state="error"
-            if plan: self.failed_key=plan["key"]
         finally:
             self.active=None; self.position=0; self.next_display=None
+            self.owner="idle"; self.changed()
+
+    def _install_programming(self, plan, catalog, *, previous=None, boundary=None):
+        old=self.plan
+        same_window=bool(old and plan and old["window"]==plan["window"] and
+                         old["start"]==plan["start"] and old["end"]==plan["end"])
+        if not same_window: self.airtime_observed={}
+        self.plan=plan
+        self.program_catalog=catalog
+        self.pending_programming=None
+        if not plan:
+            self.programs=[]
+        elif boundary is not None and same_window:
+            # Keep the part of the guide that has elapsed, and recalculate
+            # remaining airtime without interrupting the completed program.
+            prefix=[p for p in self.programs if p.end.timestamp()<=boundary.timestamp()]
+            partial=next((p for p in self.programs if
+                          p.start.timestamp()<boundary.timestamp()<p.end.timestamp()),None)
+            if partial:
+                prefix.append(Program(partial.collection,partial.display,partial.start,boundary))
+            self.programs=prefix+build_programs(plan,catalog,start=boundary,
+                                               previous=previous,aired=self.airtime_observed)
+        else:
+            self.programs=build_programs(plan,catalog)
+
+    def _automatic_allowed(self):
+        return self.auto and self.r.enabled and not self.override
+
+    async def _play_notice(self,plan):
+        if not self._automatic_allowed() or self.advance or plan["protected"]:
+            return
+        notice=self.notice(plan,self.r.displays,"Solar" in self.enabled)
+        if not notice or not self.reserve_notice: return
+        try:
+            await self.reserve_notice(notice)
+        except Exception:
+            return
+        try:
+            self.current_program=None
+            self.changed()
+            for display,duration,text in stages(notice,self.now()):
+                if not self._automatic_allowed() or self.advance or remaining(plan["end"],self.now())<duration+2:
+                    break
+                await self.r.play_slot(display,duration,text)
+                await asyncio.shield(self.r.task)
+                if self.r.error: return
+        finally:
+            self.finish_notice()
+
+    async def run_programming(self):
+        """Follow absolute scheduled slots, resuming at the current clock time."""
+        try:
+            while self.plan and self._automatic_allowed():
+                plan=self.plan
+                now=self.now()
+                index=current_index(self.programs,now)
+                if index is None: return
+                program=self.programs[index]
+                seconds=int(remaining(program.end,now))-1
+                if seconds<=0:
+                    await asyncio.sleep(max(.05,remaining(program.end,now)))
+                    continue
+                self.active=program.collection
+                self.position=index+1
+                self.current_program=program
+                following=self.programs[index+1] if index+1<len(self.programs) else None
+                self.next_display=self.r.displays[following.display].name if following else None
+                self.advance=False
+                started=self.now()
+                await self.r.play_slot(program.display,seconds)
+                self.changed()
+                try:
+                    # The renderer restores WLED state before the next slot.
+                    # Never cancel the renderer task itself on a deadline.
+                    try:
+                        await asyncio.wait_for(asyncio.shield(self.r.task),
+                                               timeout=max(.01,remaining(program.end,self.now())))
+                    except asyncio.TimeoutError:
+                        await self.r.stop()
+                finally:
+                    observed=max(0,min(seconds,int(remaining(self.now(),started))))
+                    self.airtime_observed[program.collection]=self.airtime_observed.get(program.collection,0)+observed
+                if self.r.error:
+                    self.failed_key=plan["key"]; return
+                while not self.advance and remaining(program.end,self.now())>0:
+                    await asyncio.sleep(max(.01,min(1,remaining(program.end,self.now()))))
+                self.current_program=None
+                if self.pending_programming:
+                    next_plan,catalog=self.pending_programming
+                    self._install_programming(next_plan,catalog,previous=program.display,boundary=self.now())
+                elif self.advance:
+                    self.programs=skip_program(self.programs,index,self.now(),plan,self.program_catalog)
+                else:
+                    await self._play_notice(plan)
+                    if self.r.error:
+                        self.failed_key=plan["key"]; return
+                self.advance=False
+                self.changed()
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:
+            self.r.error=str(err); self.r.state="error"
+            if self.plan: self.failed_key=self.plan["key"]
+        finally:
+            self.current_program=None; self.active=None; self.position=0; self.next_display=None
             self.owner="idle"; self.changed()
 
     async def next(self):
@@ -194,26 +287,64 @@ class Playback:
             self.override=False; self.failed_key=None
         await self.evaluate()
 
+    async def set_airtime_factor(self,name,value):
+        if name not in self.airtime_factors or type(value) is not int or not 1<=value<=1000:
+            raise ValueError("Airtime factor must be an integer between 1 and 1000")
+        async with self.lock:
+            previous=self.airtime_factors[name]
+            self.airtime_factors[name]=value
+            try:
+                await self._save_controls()
+            except Exception:
+                self.airtime_factors[name]=previous
+                raise
+        await self.evaluate()
+
     async def evaluate(self):
         async with self.lock:
             now=self.now()
             night,zodiac,start=self.providers()
             allowed=set(self.enabled)&set(self.library)
-            self.items=candidates(now,self.anchors(now),self.offsets,allowed,self.mode,night,zodiac,start)
-            previous=self.plan["key"] if self.plan else None
-            plan=choose(self.items,self.mode,previous,self.r.data["mac"])
-            self.plan=plan
+            self.items=candidates(now,self.anchors(now),self.offsets,allowed,self.mode,
+                                  night,zodiac,start,self.airtime_factors)
+            catalog={}
+            self.schedule_errors={}
+            for item in self.items:
+                name=item["name"]
+                if name in catalog or name in self.schedule_errors: continue
+                try:
+                    slots=self.slots(name)
+                    if slots: catalog[name]=slots
+                except ValueError as err:
+                    self.schedule_errors[name]=str(err)
+            plan=make_plan(self.items,catalog,self.mode,self.r.data["mac"])
+            old_key=self.plan["key"] if self.plan else None
+            new_key=plan["key"] if plan else None
+            running=self.owner=="automatic" and self.task is not None and not self.task.done()
             if self.owner=="manual" and not self.active and self.r.state!="playing": self.owner="idle"
-            if not self.auto or not self.r.enabled or self.override:
+            if old_key!=new_key:
+                # Ordinary weight edits take effect at the next program
+                # boundary. A removed collection, protected change, or window
+                # change takes effect immediately.
+                if (running and self._automatic_allowed() and self.current_program and
+                    plan and self.plan and self.current_program.collection in plan["weights"] and
+                    self.plan["window"]==plan["window"] and self.plan["start"]==plan["start"] and
+                    self.plan["end"]==plan["end"] and self.plan["protected"]==plan["protected"] and
+                    (not plan["protected"] or self.plan["weights"].keys()==plan["weights"].keys())):
+                    self.pending_programming=(plan,catalog)
+                    self.changed(); return
+                if running or self.owner=="automatic": await self._stop()
+                self._install_programming(plan,catalog)
+            elif self.pending_programming:
+                self.pending_programming=None
+            if not self._automatic_allowed():
                 self.changed(); return
-            if self.owner=="automatic" and (not plan or previous!=plan["key"] or self.task is None or self.task.done()):
+            if self.owner=="automatic" and (self.task is None or self.task.done()):
                 await self._stop()
             if plan and self.owner=="idle" and plan["key"]!=self.failed_key:
-                try:
-                    slots=self.slots(plan["name"])
-                    self.start(plan["name"],slots,"automatic",plan)
-                except ValueError as err:
-                    self.r.error=str(err); self.failed_key=plan["key"]
+                if current_index(self.programs,now) is not None:
+                    self.owner="automatic"
+                    self.task=asyncio.create_task(self.run_programming())
             self.changed()
 
     async def shutdown(self):

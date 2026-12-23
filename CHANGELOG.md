@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0-alpha.1
+- Replace automatic whole-playlist selection with deterministic, duration-weighted animation programming; preserve manual playback, authorization, priority and protected Hybrid windows.
+- Add Christmas/New Year transition defaults: New Year is ineligible before December 26 and after January 1. December 23 allocates 85:10:5 to Christmas, Winter and Zodiac.
+- Add persisted per-collection airtime factors and read-only programming guide, effective weights and airtime sensors.
+- Resume at the current clock-based slot; skip advances immediately; ordinary weight edits replan at the next slot boundary.
+- Retain notification reservation, cooldown and restoration; notifications consume scheduled time. Calendar provider discovery exists but native calendar policy cutover remains a subsequent alpha.
+- Add pure scheduler and simulated playback regression tests; physical Home Assistant/WLED acceptance pending.
+
 ## 0.10.6
 - Restore original English native scrolling text definition from the immutable archive.
 - Hebrew uses FastLED Cloud palette 7 and uniform glyph color shifting one palette index per scroll step, matching WLED 16.0.1 original gradient-off mode. Nominal step 150 ms; independent palette phase across ribbon loops.

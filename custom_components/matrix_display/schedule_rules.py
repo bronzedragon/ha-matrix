@@ -21,6 +21,20 @@ RULES = {
     "Winter": (10,"fixed",1201,229,0,False,1),
     "Zodiac": (30,"zodiac",101,1231,0,False,3),
 }
+# Migration defaults for the Christmas/New Year overlap. Values are
+# airtime weights, normalized against the eligible collections at runtime.
+HOLIDAY_TRANSITION = {
+    1220: (85, 0, 10, 5), 1221: (85, 0, 10, 5),
+    1222: (85, 0, 10, 5), 1223: (85, 0, 10, 5),
+    1224: (95, 0, 5, 0), 1225: (95, 0, 5, 0),
+    1226: (75, 15, 5, 5), 1227: (65, 25, 5, 5),
+    1228: (50, 40, 5, 5), 1229: (35, 55, 5, 5),
+    1230: (20, 70, 5, 5), 1231: (5, 90, 5, 0),
+    101: (5, 90, 5, 0),
+    **{day: (75, 0, 20, 5) for day in range(102, 107)},
+}
+TRANSITION_COLLECTIONS = ("Christmas", "New Year", "Winter", "Zodiac")
+
 DEFAULT_OFFSETS = {"morning_start":-150,"morning_end":90,"evening_start":-90,"evening_end":150}
 
 def easter(y):
@@ -48,9 +62,16 @@ def eligible(name, day, mode, night=None, zodiac=None, hanukkah_start=None):
         if night not in range(1,9): return None
         distance=(hanukkah_start-day).days if hanukkah_start else 999
         return (priority,20-abs(distance) if -3<=distance<=14 else base)
+    mmdd=day.month*100+day.day
+    # New Year anticipatory programming begins after Christmas Day, and
+    # ends on January 1. Priority mode still uses its exact holiday dates.
+    if name=="New Year" and not (1226<=mmdd<=1231 or mmdd==101):
+        return None
+    if mode!="Priority" and mmdd in HOLIDAY_TRANSITION and name in TRANSITION_COLLECTIONS:
+        weight=HOLIDAY_TRANSITION[mmdd][TRANSITION_COLLECTIONS.index(name)]
+        return (priority,weight) if weight and (name!="Zodiac" or zodiac) else None
     if kind=="zodiac":
         return (priority,base) if zodiac else None
-    mmdd=day.month*100+day.day
     active=first<=mmdd<=last if first<=last else mmdd>=first or mmdd<=last
     dates=[holiday(y,kind,md) for y in (day.year-1,day.year,day.year+1)]
     distances=[(d-day).days for d in dates if d]
@@ -58,9 +79,11 @@ def eligible(name, day, mode, night=None, zodiac=None, hanukkah_start=None):
     if kind in ("easter","memorial","thanksgiving"): active=distance==0
     near=-3<=distance<=14
     if not (active or mode!="Priority" and expand and near): return None
+    if name=="Winter" and 107<=mmdd<=229 and mode!="Priority":
+        return priority,17
     return priority,20-abs(distance) if near else base
 
-def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanukkah_start=None):
+def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanukkah_start=None,airtime_factors=None):
     result=[]
     for day,(rise,setting) in anchors.items():
         windows=[]
@@ -72,6 +95,8 @@ def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanu
             rule=eligible(name,day,mode,night,zodiac,hanukkah_start)
             if not rule: continue
             priority,weight=rule
+            if airtime_factors and mode!="Priority":
+                weight=weight*airtime_factors.get(name,100)/100
             for window,start,end in windows:
                 protected=False
                 if name=="Hanukkah":
@@ -80,7 +105,7 @@ def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanu
                 if name=="New Year" and day.month==12 and day.day==31 and window=="evening":
                     end=datetime.combine(day+timedelta(days=1),time(1),tzinfo=now.tzinfo)
                     protected=True
-                if start<=now<end:
+                if start.timestamp()<=now.timestamp()<end.timestamp():
                     result.append({"name":name,"window":window,"start":start,"end":end,"priority":priority,"weight":weight,"protected":protected,"key":f"{day}:{window}:{name}"+(f":{night}" if name=="Hanukkah" else f":{zodiac}" if name=="Zodiac" else "")})
     return result
 

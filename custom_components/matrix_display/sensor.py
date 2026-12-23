@@ -4,7 +4,8 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .migration import MATRIX_DIAGNOSTICS
-from .entity import RenderEntity
+from .entity import RenderEntity, ProgramEntity
+from .programming import airtime, current_index
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([MatrixInfo(entry, key, label) for key,label in MATRIX_DIAGNOSTICS])
@@ -14,6 +15,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([NoticeSensor(entry,k,n) for k,n in [("notification_queue","Notification queue"),("active_notification","Active notification"),("notification_history_count","Notification history count")]])
     if entry.runtime_data.playback.library:
         async_add_entities([PlaylistSensor(entry,k,n) for k,n in [("registered_playlists","Registered playlists"),("registered_schedules","Registered schedules"),("active_playlist","Active playlist"),("playlist_position","Playlist position"),("next_display","Next display"),("schedule_candidate","Schedule candidate"),("active_window","Active operating window"),("playback_owner","Playback owner")]])
+
+        async_add_entities([ProgrammingSensor(entry,k,n) for k,n in [
+            ("programming_schedule","Programming schedule"),
+            ("current_program","Current program"),("next_program","Next program"),
+            ("program_start","Program start"),("program_end","Program end"),
+            ("programming_weights","Programming weights"),("airtime_allocation","Airtime allocation")]])
 
 class MatrixInfo(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
@@ -84,7 +91,63 @@ class PlaylistSensor(RenderEntity,SensorEntity):
         p=self.entry.runtime_data.playback
         if self.key=="schedule_candidate":
             def serial(item): return {k:v.isoformat() if hasattr(v,"isoformat") else v for k,v in item.items()}
-            return {"plan":serial(p.plan) if p.plan else None,"candidates":[serial(i) for i in p.items],"manual_override":p.override,"failed_key":p.failed_key}
+            return {"plan":serial(p.plan) if p.plan else None,"candidates":[serial(i) for i in p.items],"manual_override":p.override,"failed_key":p.failed_key,"schedule_errors":p.schedule_errors}
+        return None
+
+class ProgrammingSensor(ProgramEntity,SensorEntity):
+    # The complete guide can exceed Recorder's attribute size limit.
+    _unrecorded_attributes=frozenset({"programs","allocations","weights"})
+
+    def __init__(self,entry,key,name):
+        super().__init__(entry,key,name); self.key=key
+        if key in ("program_start","program_end"):
+            from homeassistant.components.sensor import SensorDeviceClass
+            self._attr_device_class=SensorDeviceClass.TIMESTAMP
+        if key=="airtime_allocation":
+            self._attr_native_unit_of_measurement="min"
+
+    def _serialize(self,p):
+        return {"collection":p.collection,"display":self.renderer.displays[p.display].name,
+                "start":p.start.isoformat(),"end":p.end.isoformat(),"seconds":p.seconds}
+
+    @property
+    def native_value(self):
+        p=self.entry.runtime_data.playback
+        current=p.current_program
+        index=current_index(p.programs,p.now())
+        if self.key=="programming_schedule": return len(p.programs)
+        if self.key=="current_program": return self.renderer.displays[current.display].name if current else "None"
+        if self.key=="next_program":
+            following=index+1 if index is not None else None
+            return self.renderer.displays[p.programs[following].display].name if following is not None and following<len(p.programs) else "None"
+        if self.key=="program_start": return current.start if current else None
+        if self.key=="program_end": return current.end if current else None
+        if self.key=="programming_weights": return len(p.plan["weights"]) if p.plan else 0
+        return sum(airtime(p.programs).values())//60
+
+    @property
+    def extra_state_attributes(self):
+        p=self.entry.runtime_data.playback
+        if self.key=="programming_schedule":
+            return {"window":p.plan["window"] if p.plan else None,
+                    "start":p.plan["start"].isoformat() if p.plan else None,
+                    "end":p.plan["end"].isoformat() if p.plan else None,
+                    "programs":[self._serialize(item) for item in p.programs],
+                    "protected":p.plan["protected"] if p.plan else False,
+                    "pending_replan":p.pending_programming is not None}
+        if self.key=="programming_weights":
+            return {"weights":p.plan["weights"] if p.plan else {},
+                    "airtime_factors":p.airtime_factors.copy()}
+        if self.key=="airtime_allocation":
+            planned=airtime(p.programs)
+            total=sum(planned.values())
+            return {"allocations":{n:{"planned_seconds":planned.get(n,0),
+                                       "planned_percent":round(planned.get(n,0)/total*100,2) if total else 0,
+                                       "observed_seconds":p.airtime_observed.get(n,0)}
+                                   for n in sorted(set(planned)|set(p.airtime_observed))},
+                    "observed_scope":"current window, since integration start"}
+        if self.key=="current_program" and p.current_program:
+            return self._serialize(p.current_program)
         return None
 
 class ProviderSensor(RenderEntity,SensorEntity):

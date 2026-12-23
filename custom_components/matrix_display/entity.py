@@ -5,6 +5,7 @@ from .const import DOMAIN
 class RenderEntity(Entity):
     _attr_has_entity_name = True
     _attr_should_poll = False
+    _signal_suffix = ""
 
     def __init__(self, entry, key, name):
         self.entry = entry
@@ -17,3 +18,8 @@ class RenderEntity(Entity):
         await super().async_added_to_hass()
         from homeassistant.helpers.dispatcher import async_dispatcher_connect
         self.async_on_remove(async_dispatcher_connect(self.hass,f"{DOMAIN}_{self.entry.entry_id}",self.async_write_ha_state))
+
+
+class ProgramEntity(RenderEntity):
+    """Update on programming events, not every pixel frame."""
+    _signal_suffix = "_programming"

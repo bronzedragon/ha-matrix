@@ -98,6 +98,7 @@ async def async_setup_entry(hass, entry):
         _LOGGER.exception("Unable to load playlist catalog")
         playlists={}
     playback=Playback(coordinator.renderer,playlists,dt_util.now,anchors,providers,settings=settings)
+    playback.programming_changed=lambda:async_dispatcher_send(hass,f"{DOMAIN}_{entry.entry_id}_programming")
     playback.notice=provider.notice
     def saved_settings():
         return {**playback.settings(),**provider.settings()}

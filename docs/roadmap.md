@@ -2,7 +2,15 @@
 
 Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). All 13 physical acceptance tests and both GitHub workflows passed. Legacy migration and rollback acceptance remain separate production-release requirements.
 
-## v0.11.0 — Remove hardcoded schedule times and weights (next)
+## v0.11.0 — Weighted Programming Scheduler and configurable scheduling
+
+### Alpha 1 — duration-weighted programming runtime
+- Build deterministic per-window animation lineups with airtime quotas, absolute clock slots, independent ordered collection rotations and slot-boundary recalculation.
+- Correct Christmas/New Year overlap using migration defaults; expose persisted native airtime factors and guide/airtime diagnostics.
+- Preserve individual slot duration, notification reservation/cooldown, manual control and the accepted renderer.
+- Physical acceptance pending. Native calendar selection, calendar mappings and window configuration remain separate stages.
+
+### Remaining v0.11.0 scope — remove hardcoded schedule times and weights
 
 - Expose independent Start/Stop selectors: fixed time, sunrise, sunset, sunrise plus/minus duration, sunset plus/minus duration. No separate global offset controls. Support overnight windows.
 - Discover native Season sensor instances and select the authoritative astronomical or meteorological source. No hardcoded seasonal dates.
@@ -12,6 +20,11 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Store validated settings per controller; persist through restart and upgrade. Existing behavior becomes migration/reset defaults, not authoritative hardcoded runtime policy.
 - Support configuration import/export and reset to defaults.
 - Preserve renderer authorization, automatic scheduling preferences, manual override behavior, notification safeguards and existing entity IDs.
+
+## v0.11.1 — Interactive programming guide
+
+- Visual chronological guide, current/next slots, planned and observed airtime, eligible collections and effective weights.
+- Native entities and a basic dashboard example ship in alpha 1; a dedicated visual card and interaction are deferred.
 
 ## v0.12.0 — Decouple images and animations into installable sub-packages
 
@@ -36,4 +49,4 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Complete regression, package management, and multiple-controller acceptance testing.
 - Verify legacy migration and rollback, final HACS/Hassfest validation, user and developer documentation, and stable GitHub release.
 
-Milestones are planned scope, not claims of completed implementation. This roadmap supersedes prior milestone numbering; integration version remains v0.10.6 until implementation changes.
+Milestones are planned scope, not claims of completed implementation. This roadmap supersedes prior milestone numbering; v0.10.6 remains the accepted baseline until the v0.11 alpha passes physical acceptance.

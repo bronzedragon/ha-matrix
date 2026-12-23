@@ -37,6 +37,31 @@ views:
           - sensor.yard_west_matrix_active_playlist
           - sensor.yard_west_matrix_active_operating_window
       - type: entities
+        title: Programming
+        entities:
+          - sensor.yard_west_matrix_current_program
+          - sensor.yard_west_matrix_next_program
+          - sensor.yard_west_matrix_program_start
+          - sensor.yard_west_matrix_program_end
+          - sensor.yard_west_matrix_programming_weights
+          - sensor.yard_west_matrix_airtime_allocation
+          - number.yard_west_matrix_christmas_airtime_factor
+          - number.yard_west_matrix_new_year_airtime_factor
+          - number.yard_west_matrix_winter_airtime_factor
+          - number.yard_west_matrix_zodiac_airtime_factor
+      - type: markdown
+        title: Upcoming programming
+        content: |
+          {% set programs = state_attr('sensor.yard_west_matrix_programming_schedule', 'programs') or [] %}
+          {% set ns = namespace(shown=0) %}
+          {% for p in programs if as_timestamp(p.end, 0) > as_timestamp(now()) %}
+            {% if ns.shown < 8 %}
+          - **{{ as_local(as_datetime(p.start)).strftime('%H:%M') }}–{{ as_local(as_datetime(p.end)).strftime('%H:%M') }}** · {{ p.display }} ({{ p.collection }})
+              {% set ns.shown = ns.shown + 1 %}
+            {% endif %}
+          {% endfor %}
+          {% if ns.shown == 0 %}No active operating window.{% endif %}
+      - type: entities
         title: Astronomy
         entities:
           - switch.yard_west_matrix_solar_notices

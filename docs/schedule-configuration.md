@@ -13,3 +13,8 @@ Subsequent stages: provider discovery and calendar cache; configuration UI and p
 ## Stage 2 — native provider adapters
 
 `calendar_sources.py` discovers enabled native Season sensors and Holiday calendars by registry platform, including temporarily unavailable sources in selection choices. Explicit selected entities never fall back to another instance. Holiday events are normalized to exact summaries and exclusive all-day dates, deduplicated, cached independently per entity, and invalidated on query failure, unavailability, removal or seven-hour expiry. Query coverage is 368 days before and 369 days after the current local midnight, supporting configured lead windows up to 366 days. Queries are bounded to 60 seconds per calendar. An empty successful calendar differs from unavailable data. The adapter exposes event summary choices and read-only records for the next UI stage. Existing Providers owns the adapter and closes it on unload; refresh is deliberately not scheduled until runtime/configuration wiring is added. No provider count or accepted runtime behavior changes in this stage.
+
+
+## Stage 3 — weighted programming runtime (v0.11.0-alpha.1)
+
+The automatic scheduler now allocates elapsed airtime to individual animations and exposes persisted per-collection airtime factors. The existing date eligibility and solar-offset controls remain the migration defaults while the calendar mappings and independent endpoint UI are being completed. The native Season/Holiday adapters are not yet authoritative in the runtime. See [scheduler](scheduler.md) for active mode semantics and physical acceptance checks.
