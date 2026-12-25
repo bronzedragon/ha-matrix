@@ -35,5 +35,47 @@
       "unique_id_mismatch": "This is not the originally configured controller",
       "reconfigure_successful": "Matrix configuration updated"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Operating windows",
+        "description": "Select the operating window to configure.",
+        "menu_options": {
+          "morning": "Morning operating window",
+          "evening": "Evening operating window"
+        }
+      },
+      "morning": {
+        "title": "Morning operating window",
+        "description": "Choose a reference separately for Start and Stop. Fixed time uses the clock field; Sunrise and Sunset use the signed offset (negative before, positive after). The unused field is ignored. If Stop is earlier than Start, it resolves on a following date. Save applies the complete window without reloading. {status}",
+        "data": {
+          "enabled": "Enable this operating window",
+          "start_mode": "Start reference",
+          "start_time": "Start fixed time",
+          "start_offset": "Start solar offset (minutes)",
+          "stop_mode": "Stop reference",
+          "stop_time": "Stop fixed time",
+          "stop_offset": "Stop solar offset (minutes)"
+        }
+      },
+      "evening": {
+        "title": "Evening operating window",
+        "description": "Choose a reference separately for Start and Stop. Fixed time uses the clock field; Sunrise and Sunset use the signed offset (negative before, positive after). The unused field is ignored. If Stop is earlier than Start, it resolves on a following date. Save applies the complete window without reloading. {status} The New Year's Eve extension can keep protected programming running until at least 01:00 January 1.",
+        "data": {
+          "enabled": "Enable this operating window",
+          "start_mode": "Start reference",
+          "start_time": "Start fixed time",
+          "start_offset": "Start solar offset (minutes)",
+          "stop_mode": "Stop reference",
+          "stop_time": "Stop fixed time",
+          "stop_offset": "Stop solar offset (minutes)",
+          "new_year_extension": "Extend New Year's Eve to 01:00"
+        }
+      }
+    },
+    "error": {
+      "invalid_window": "Invalid window. Start and Stop must differ; enter valid local times and whole-minute solar offsets."
+    }
   }
 }

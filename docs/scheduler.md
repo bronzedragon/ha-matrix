@@ -1,10 +1,10 @@
-# Weighted programming scheduler — v0.11.0-alpha.1
+# Weighted programming scheduler — v0.11.0-alpha.2
 
 The scheduler builds a complete, deterministic, chronological lineup of individual animations for each active morning or evening window. It preserves the existing production library, native WLED renderer, manual playlist controls, and astronomy provider/notification controls. The accepted v0.10.6 renderer remains unchanged.
 
 ## Scheduling modes
 
-- **Hybrid:** eligible collections share airtime, except a protected holiday window, during which the highest protected priority plays exclusively. Hanukkah evenings begin no earlier than sunset; the New Year's Eve evening extends to 01:00 on January 1.
+- **Hybrid:** eligible collections share airtime, except a protected holiday window, during which the highest protected priority plays exclusively. Hanukkah evenings begin no earlier than sunset; the New Year's Eve evening can extend to 01:00 on January 1 (enabled by default).
 - **Weighted:** all eligible collections in the active window share airtime. Protected-window astronomy interruptions remain suppressed; selecting Weighted intentionally permits mixing during those holiday windows.
 - **Priority:** only the highest-priority eligible collection plays. This mode ignores airtime factors and holiday lead-in expansion.
 
@@ -16,7 +16,7 @@ A collection's base holiday/season weight is multiplied by its native **airtime 
 
 A weighted virtual midpoint scheduler chooses the next complete animation from each ordered collection rotation by elapsed seconds, not slot count. Short animations do not gain airtime merely because there are more of them. The final slot may be clipped to fit the window, and physical WLED setup/restoration can shorten the displayed portion by seconds. Equal inputs produce an identical guide on restart; elapsed slots are skipped and the current animation restarts for its remaining time (not at an exact pixel-frame position).
 
-The first alpha uses the existing date rules and local sunrise/sunset offsets. The Christmas/New Year defaults below are deliberately specified as migration policy while configurable native calendar mapping and independent window endpoints are completed.
+Alpha 2 uses independently configured fixed or solar endpoints. See [operating-window configuration](schedule-configuration.md#stage-4--operating-windows-v0110-alpha2). The Christmas/New Year defaults below remain the Alpha 1 migration policy while configurable native calendar mapping is completed.
 
 | Date | Christmas | New Year | Winter | Zodiac |
 | --- | ---: | ---: | ---: | ---: |
@@ -51,10 +51,13 @@ New native entities (names are generated per device; inspect your registry for I
 | Programming weights | Effective weights and persisted factors |
 | Airtime allocation | Planned minutes; `allocations` attribute with planned seconds/percent and observed seconds |
 | Christmas airtime factor (etc.) | Per-collection multiplier in percent |
+| Operating windows | Saved references, resolved base windows, effective active programming window |
 
 The guide attributes are excluded from Recorder and programming entities refresh on programming events rather than each pixel frame. A basic native programming guide is included in [the dashboard example](../dashboards/matrix-display.yaml). A dedicated visual guide is planned for v0.11.1.
 
-## Physical acceptance (alpha)
+## Physical acceptance (Alpha 1 checkpoint; passed December 25, 2026)
+
+Alpha 2 adds separate [operating-window acceptance checks](schedule-configuration.md#physical-acceptance).
 
 1. Use the existing v0.10.6 release as rollback; back up Home Assistant configuration. Stop other WLED writers.
 2. Select Hybrid and enable the relevant collections, renderer, and automatic scheduling. Set airtime factors to 100.

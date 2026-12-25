@@ -36,6 +36,17 @@ views:
           - select.yard_west_matrix_scheduling_mode
           - sensor.yard_west_matrix_active_playlist
           - sensor.yard_west_matrix_active_operating_window
+          - sensor.yard_west_matrix_operating_windows
+      - type: markdown
+        title: Operating windows
+        content: |
+          {% set windows = state_attr('sensor.yard_west_matrix_operating_windows','today') or {} %}
+          {% for name, window in windows.items() %}
+          - **{{ name | capitalize }}**: {% if window.status == 'resolved' %}{{ as_local(as_datetime(window.start)).strftime('%b %d %H:%M') }} – {{ as_local(as_datetime(window.end)).strftime('%b %d %H:%M') }}{% else %}{{ window.status | capitalize }}{% endif %}
+          {% endfor %}
+          {% if not windows %}Operating-window configuration unavailable.{% endif %}
+
+          Change time references in Settings → Devices & services → Matrix Display → Configure.
       - type: entities
         title: Programming
         entities:

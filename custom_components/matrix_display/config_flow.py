@@ -3,15 +3,27 @@ import asyncio
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import callback
+from homeassistant.helpers import selector
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import DOMAIN
 from .wled import normalize_host, probe, geometry
+from .schedule_config import (
+    NEW_YEAR_OPTION, legacy_window, load_window_options, window_form_values,
+    window_from_form, update_window_options,
+)
 
 PROBE_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError, KeyError, AttributeError)
 
 class MatrixConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
     MINOR_VERSION = 2
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return MatrixOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         """Allow existing native WLED entries or a manually supplied host."""
@@ -82,7 +94,10 @@ class MatrixConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 data = {'host':self._host, 'mac':info['mac'], 'width':w,'height':h,'segment':user_input['segment'],'name':user_input['name']}
                 if old:
-                    return self.async_update_reload_and_abort(old, title=user_input['name'], data_updates=data)
+                    # Loaded entries have an update listener that owns reloads.
+                    # Do not combine that listener with update_reload_and_abort.
+                    self.hass.config_entries.async_update_entry(old,title=user_input['name'],data={**old.data,**data})
+                    return self.async_abort(reason="reconfigure_successful")
                 return self.async_create_entry(title=user_input['name'], data=data)
         previous = user_input or (old.data if old else {})
         selected = str(previous.get('segment','full'))
@@ -90,3 +105,57 @@ class MatrixConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if not info['matrix_width']:
             fields.update({vol.Required('width',default=previous.get('width',20)):vol.All(vol.Coerce(int),vol.Range(min=1,max=256)),vol.Required('height',default=previous.get('height',20)):vol.All(vol.Coerce(int),vol.Range(min=1,max=256))})
         return self.async_show_form(step_id='geometry',data_schema=vol.Schema(fields),errors=errors,description_placeholders={'dimensions':f"{info['matrix_width']} × {info['matrix_height']}" if info['matrix_width'] else 'Manual'})
+
+class MatrixOptionsFlow(config_entries.OptionsFlow):
+    """Edit one complete operating window atomically in native HA settings."""
+
+    async def async_step_init(self,user_input=None):
+        return self.async_show_menu(step_id="init",menu_options=["morning","evening"])
+
+    async def async_step_morning(self,user_input=None):
+        return await self._window("morning",user_input)
+
+    async def async_step_evening(self,user_input=None):
+        return await self._window("evening",user_input)
+
+    async def _legacy_offsets(self):
+        coordinator=getattr(self.config_entry,"runtime_data",None)
+        playback=getattr(coordinator,"playback",None)
+        if playback is not None:
+            return playback.offsets
+        # The options flow can also be opened while the entry is unloaded.
+        store=Store(self.hass,1,f"{DOMAIN}.{self.config_entry.entry_id}.scheduler")
+        settings=await store.async_load() or {}
+        return settings.get("offsets",{})
+
+    async def _window(self,name,user_input):
+        offsets=await self._legacy_offsets()
+        options=self.config_entry.options
+        windows,extension,configuration_errors=load_window_options(options,offsets)
+        existing=windows.get(name,legacy_window(name,{}))
+        values=window_form_values(name,existing)
+        values[NEW_YEAR_OPTION]=extension
+        errors={}
+        if user_input is not None:
+            values.update(user_input)
+            try:
+                window=window_from_form(user_input)
+                updated=update_window_options(options,offsets,name,window,
+                    user_input[NEW_YEAR_OPTION] if name=="evening" else None)
+            except (ValueError,TypeError,KeyError):
+                errors["base"]="invalid_window"
+            else:
+                return self.async_create_entry(title="",data=updated)
+        mode_choices={"fixed":"Fixed time","sunrise":"Sunrise","sunset":"Sunset"}
+        fields={vol.Required("enabled",default=values["enabled"]):bool}
+        for prefix in ("start","stop"):
+            fields[vol.Required(prefix+"_mode",default=values[prefix+"_mode"])]=vol.In(mode_choices)
+            fields[vol.Required(prefix+"_time",default=values[prefix+"_time"])]=selector.TimeSelector()
+            fields[vol.Required(prefix+"_offset",default=values[prefix+"_offset"])]=selector.NumberSelector(
+                selector.NumberSelectorConfig(min=-720,max=720,step=1,mode=selector.NumberSelectorMode.BOX,
+                                              unit_of_measurement="min"))
+        if name=="evening":
+            fields[vol.Required(NEW_YEAR_OPTION,default=values[NEW_YEAR_OPTION])]=bool
+        return self.async_show_form(step_id=name,data_schema=vol.Schema(fields),errors=errors,
+                                    description_placeholders={"status":("Saved window needs repair; review all values before saving."
+                                        if name in configuration_errors else "")})

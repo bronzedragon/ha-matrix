@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import random
 from .schedule_rules import RULES, DEFAULT_OFFSETS, candidates
+from .schedule_config import load_window_options, resolve_windows
 from .programming import make_plan, build_programs, current_index, skip_program, remaining, Program
 from .notifications import stages
 
@@ -19,7 +20,7 @@ def load_playlists(production):
     return raw["playlists"]
 
 class Playback:
-    def __init__(self,renderer,library,now,anchors,providers,save=None,settings=None):
+    def __init__(self,renderer,library,now,anchors,providers,save=None,settings=None,window_options=None):
         self.r=renderer; self.library=library
         self.now=now; self.anchors=anchors; self.providers=providers
         self.save=save or (lambda:None)
@@ -29,7 +30,11 @@ class Playback:
         self.persist_controls=None
         self._shutdown_controls=None
         self.mode=settings.get("mode","Hybrid")
-        self.offsets={**DEFAULT_OFFSETS,**settings.get("offsets",{})}
+        legacy=settings.get("offsets",{})
+        # Keep the original offsets in storage for rollback to Alpha 1.
+        self.offsets={**DEFAULT_OFFSETS,**legacy} if isinstance(legacy,dict) else legacy
+        self.windows,self.new_year_extension,self.window_errors=load_window_options(window_options or {},self.offsets)
+        self.window_occurrences=[]
         self.enabled=set(settings.get("enabled",RULES))
         factors=settings.get("airtime_factors",{})
         if not isinstance(factors,dict): factors={}
@@ -162,7 +167,7 @@ class Playback:
     def _install_programming(self, plan, catalog, *, previous=None, boundary=None):
         old=self.plan
         same_window=bool(old and plan and old["window"]==plan["window"] and
-                         old["start"]==plan["start"] and old["end"]==plan["end"])
+                         old["start"].timestamp()==plan["start"].timestamp() and old["end"].timestamp()==plan["end"].timestamp())
         if not same_window: self.airtime_observed={}
         self.plan=plan
         self.program_catalog=catalog
@@ -300,13 +305,28 @@ class Playback:
                 raise
         await self.evaluate()
 
+    async def update_window_options(self,options):
+        """Apply a config-entry options update without reloading the renderer."""
+        windows,extension,errors=load_window_options(options,self.offsets)
+        async with self.lock:
+            if (windows,extension,errors)==(self.windows,self.new_year_extension,self.window_errors):
+                return
+            self.windows=windows
+            self.new_year_extension=extension
+            self.window_errors=errors
+        await self.evaluate()
+
     async def evaluate(self):
         async with self.lock:
             now=self.now()
             night,zodiac,start=self.providers()
             allowed=set(self.enabled)&set(self.library)
-            self.items=candidates(now,self.anchors(now),self.offsets,allowed,self.mode,
-                                  night,zodiac,start,self.airtime_factors)
+            anchors=self.anchors(now)
+            self.window_occurrences=resolve_windows(now,anchors,self.windows)
+            self.items=candidates(now,anchors,self.offsets,allowed,self.mode,
+                                  night,zodiac,start,self.airtime_factors,
+                                  windows=self.windows,new_year_extension=self.new_year_extension,
+                                  occurrences=self.window_occurrences)
             catalog={}
             self.schedule_errors={}
             for item in self.items:
@@ -328,8 +348,8 @@ class Playback:
                 # change takes effect immediately.
                 if (running and self._automatic_allowed() and self.current_program and
                     plan and self.plan and self.current_program.collection in plan["weights"] and
-                    self.plan["window"]==plan["window"] and self.plan["start"]==plan["start"] and
-                    self.plan["end"]==plan["end"] and self.plan["protected"]==plan["protected"] and
+                    self.plan["window"]==plan["window"] and self.plan["start"].timestamp()==plan["start"].timestamp() and
+                    self.plan["end"].timestamp()==plan["end"].timestamp() and self.plan["protected"]==plan["protected"] and
                     (not plan["protected"] or self.plan["weights"].keys()==plan["weights"].keys())):
                     self.pending_programming=(plan,catalog)
                     self.changed(); return

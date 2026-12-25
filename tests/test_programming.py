@@ -23,7 +23,8 @@ CATALOG={n:[(name,sec) for name,sec in v["slots"]] for n,v in LIBRARY.items()}
 def candidates(day,mode="Hybrid",night=None,zodiac="Capricorn",hour=17,factors=None):
     now=datetime.combine(day,datetime.min.time(),timezone.utc).replace(hour=hour)
     anchors={day:(now.replace(hour=7),now.replace(hour=17))}
-    return s.candidates(now,anchors,s.DEFAULT_OFFSETS,set(CATALOG),mode,night,zodiac,day,factors)
+    return s.candidates(now,anchors,s.DEFAULT_OFFSETS,set(CATALOG),mode,night,zodiac,
+                        day-timedelta(days=night-1) if night else None,factors)
 
 
 class ProgrammingTests(unittest.TestCase):
@@ -295,3 +296,49 @@ class ProgrammingRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await task
         pb.reserve_notice.assert_awaited_once_with(event)
         self.assertEqual(finished,[True])
+
+    async def test_window_options_replan_and_preserve_legacy(self):
+        cfg=importlib.import_module(package.__name__+".schedule_config")
+        pb=self.setup_playback()
+        await pb.evaluate()
+        await self.wait_for(lambda:len(self.r.calls)==1)
+        old_key=pb.plan["key"]
+        fixed=cfg.Window(cfg.Endpoint("fixed",15*60),cfg.Endpoint("fixed",18*60))
+        options=cfg.update_window_options({},pb.offsets,"evening",fixed,False)
+        await pb.update_window_options(options)
+        await self.wait_for(lambda:len(self.r.calls)==2)
+        self.assertNotEqual(pb.plan["key"],old_key)
+        self.assertEqual((pb.plan["start"].hour,pb.plan["end"].hour),(15,18))
+        self.assertEqual(pb.settings()["offsets"],s.DEFAULT_OFFSETS)
+        self.assertFalse(pb.new_year_extension)
+        self.assertTrue(pb.auto and self.r.enabled)
+        self.assertEqual(pb.owner,"automatic")
+        # Changing an inactive window doesn't stop the current slot.
+        task=pb.task
+        options=cfg.update_window_options(options,pb.offsets,"morning",cfg.Window(cfg.Endpoint("fixed",360),cfg.Endpoint("fixed",480),False))
+        await pb.update_window_options(options)
+        self.assertIs(pb.task,task)
+        # Changing an active window to disabled stops automatic writes.
+        options=cfg.update_window_options(options,pb.offsets,"evening",cfg.Window(fixed.start,fixed.stop,False),False)
+        await pb.update_window_options(options)
+        self.assertIsNone(pb.plan)
+        self.assertEqual(pb.owner,"idle")
+        self.assertTrue(pb.auto and self.r.enabled)
+
+    async def test_window_update_preserves_manual_override(self):
+        cfg=importlib.import_module(package.__name__+".schedule_config")
+        pb=self.setup_playback()
+        pb.selected="Christmas"
+        await pb.manual_playlist()
+        await self.wait_for(lambda:len(self.r.calls)==1)
+        task=pb.task
+        options=cfg.update_window_options({},pb.offsets,"evening",
+            cfg.Window(cfg.Endpoint("fixed",900),cfg.Endpoint("fixed",1080)),False)
+        await pb.update_window_options(options)
+        self.assertIs(pb.task,task)
+        self.assertEqual(pb.owner,"manual")
+        self.assertTrue(pb.override)
+        self.assertEqual(len(self.r.calls),1)
+        await pb.resume()
+        await self.wait_for(lambda:len(self.r.calls)==2)
+        self.assertEqual(pb.owner,"automatic")

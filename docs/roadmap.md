@@ -10,12 +10,18 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Preserve individual slot duration, notification reservation/cooldown, manual control and the accepted renderer.
 - Physical acceptance: PASS (user-reported, 2026-12-25). Both GitHub Actions workflows passed on commit `90e612f345736aa79c0c5aaab99419d7cbe162b6`. The immutable `v0.11.0-alpha.1` prerelease is the accepted weighted-programming checkpoint. Native calendar selection, calendar mappings and window configuration remain separate stages.
 
-### Remaining v0.11.0 scope — remove hardcoded schedule times and weights
+### Alpha 2 — configurable operating windows
+- Independent Start/Stop selectors: fixed time, sunrise, sunset, sunrise plus/minus duration, sunset plus/minus duration; independent window enablement and overnight operation.
+- Migrate saved offsets, retain original storage for rollback, and retire the four superseded number controls; native options flow and operating-window sensor.
+- Apply validated options live, preserving manual override and renderer authorization. Optional New Year’s Eve extension retains the Alpha 1 default.
+- Physical acceptance pending.
 
-- Expose independent Start/Stop selectors: fixed time, sunrise, sunset, sunrise plus/minus duration, sunset plus/minus duration. No separate global offset controls. Support overnight windows.
+### Alpha 3 — native Holiday and Season mapping
 - Discover native Season sensor instances and select the authoritative astronomical or meteorological source. No hardcoded seasonal dates.
 - Discover native Holiday calendar instances and map exact calendar event summaries to holiday playlists. No hardcoded civil holiday dates or fallback calculations. Jewish Calendar remains authoritative for Hanukkah nights.
 - Expose holiday lead-in/lead-out windows and per-schedule enablement through Home Assistant. Missing or unavailable providers make only dependent schedules ineligible.
+
+### Alpha 4 / remaining v0.11.0 policy scope
 - Make playlist and holiday weights, astronomical event weights, lookahead, notification cooldown and protected holiday priority configurable.
 - Store validated settings per controller; persist through restart and upgrade. Existing behavior becomes migration/reset defaults, not authoritative hardcoded runtime policy.
 - Support configuration import/export and reset to defaults.

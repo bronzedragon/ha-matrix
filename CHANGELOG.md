@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0-alpha.2
+- Add native per-controller Morning and Evening options forms, with independent enablement, fixed local times and sunrise/sunset offsets.
+- Preserve legacy offsets on migration and rollback; retire the four superseded offset number entities for this integration only.
+- Resolve overnight windows and DST safely, including missing solar events. Make the existing New Year’s Eve extension optional; never shorten an explicitly longer evening window.
+- Apply changes without reloading the renderer or interrupting manual playback; replan active windows immediately. Add Operating windows diagnostics and dashboard example.
+- Correct programming entity subscription to scheduling events instead of pixel updates.
+- Preserve Alpha 1 holiday eligibility and weighted airtime policy; native Season/Holiday mapping is deferred to Alpha 3. Physical acceptance pending.
+
 ## 0.11.0-alpha.1
 - Replace automatic whole-playlist selection with deterministic, duration-weighted animation programming; preserve manual playback, authorization, priority and protected Hybrid windows.
 - Add Christmas/New Year transition defaults: New Year is ineligible before December 26 and after January 1. December 23 allocates 85:10:5 to Christmas, Winter and Zodiac.

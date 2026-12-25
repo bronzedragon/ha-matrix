@@ -6,6 +6,7 @@ from .const import DOMAIN
 from .migration import MATRIX_DIAGNOSTICS
 from .entity import RenderEntity, ProgramEntity
 from .programming import airtime, current_index
+from .schedule_config import WINDOW_NAMES, serialize_window
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([MatrixInfo(entry, key, label) for key,label in MATRIX_DIAGNOSTICS])
@@ -21,6 +22,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("current_program","Current program"),("next_program","Next program"),
             ("program_start","Program start"),("program_end","Program end"),
             ("programming_weights","Programming weights"),("airtime_allocation","Airtime allocation")]])
+        async_add_entities([OperatingWindowsSensor(entry,"operating_windows","Operating windows")])
 
 class MatrixInfo(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
@@ -149,6 +151,46 @@ class ProgrammingSensor(ProgramEntity,SensorEntity):
         if self.key=="current_program" and p.current_program:
             return self._serialize(p.current_program)
         return None
+
+class OperatingWindowsSensor(ProgramEntity,SensorEntity):
+    """Report configured references and resolved local clock windows."""
+
+    @property
+    def native_value(self):
+        p=self.entry.runtime_data.playback
+        if p.window_errors: return "Needs configuration"
+        return "Ready" if any(w.enabled for w in p.windows.values()) else "Disabled"
+
+    @property
+    def extra_state_attributes(self):
+        p=self.entry.runtime_data.playback
+        now=p.now()
+        instant=now.timestamp()
+        def serialize(occurrence):
+            return {"name":occurrence.name,"anchor_date":occurrence.anchor_day.isoformat(),
+                    "start":occurrence.start.isoformat(),"end":occurrence.end.isoformat()}
+        today={}
+        for name in WINDOW_NAMES:
+            window=p.windows.get(name)
+            occurrence=next((w for w in p.window_occurrences if w.anchor_day==now.date() and w.name==name),None)
+            if window is None:
+                today[name]={"status":"invalid"}
+            elif not window.enabled:
+                today[name]={"status":"disabled"}
+            elif occurrence is None:
+                today[name]={"status":"unresolved"}
+            else:
+                today[name]={"status":"resolved",**serialize(occurrence)}
+        upcoming=next((w for w in p.window_occurrences if w.start.timestamp()>instant),None)
+        return {"configuration":{n:serialize_window(w) for n,w in p.windows.items()},
+                "errors":p.window_errors,"today":today,
+                "active_windows":[serialize(w) for w in p.window_occurrences
+                                  if w.start.timestamp()<=instant<w.end.timestamp()],
+                "next_window":serialize(upcoming) if upcoming else None,
+                "new_year_extension":p.new_year_extension,
+                "active_programming_window":{"name":p.plan["window"],"start":p.plan["start"].isoformat(),
+                                              "end":p.plan["end"].isoformat()} if p.plan else None}
+
 
 class ProviderSensor(RenderEntity,SensorEntity):
     def __init__(self,entry,key,name):

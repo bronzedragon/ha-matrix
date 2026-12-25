@@ -12,6 +12,7 @@ from .wled import probe, geometry
 from .renderer import Renderer
 from .production import load_library
 from .playlist import Playback, load_playlists
+from .schedule_config import migrated_options
 from .providers import Providers
 from .liveview import LiveView
 from .websocket_api import register
@@ -73,6 +74,11 @@ async def async_setup_entry(hass, entry):
         _LOGGER.exception("Unable to load bundled production library; diagnostics remain available")
     store=Store(hass,1,f"{DOMAIN}.{entry.entry_id}.scheduler")
     settings=await store.async_load() or {}
+    # Migrate the old scheduler offsets before attaching a config-entry
+    # listener. Original offsets remain in Store for Alpha 1 rollback.
+    options=migrated_options(entry.options,settings.get("offsets",{}))
+    if options!=dict(entry.options):
+        hass.config_entries.async_update_entry(entry,options=options)
     provider=Providers(hass,lambda:async_dispatcher_send(hass,f'{DOMAIN}_{entry.entry_id}'),settings)
     coordinator.providers=provider
     def read_night():
@@ -87,9 +93,16 @@ async def async_setup_entry(hass, entry):
     coordinator.liveview=LiveView(coordinator.renderer)
     def anchors(now):
         result={}
-        for offset in (-1,0,1):
+        for offset in range(-2,5):
             day=now.date()+timedelta(days=offset)
-            result[day]=tuple(dt_util.as_local(t) if t else None for t in (get_astral_event_date(hass,"sunrise",day),get_astral_event_date(hass,"sunset",day)))
+            def event(name):
+                try:
+                    value=get_astral_event_date(hass,name,day)
+                except ValueError:
+                    # A solar event may not occur at this latitude/date.
+                    return None
+                return dt_util.as_local(value) if value else None
+            result[day]=(event("sunrise"),event("sunset"))
         return result
     providers=provider.scheduler
     try:
@@ -97,7 +110,7 @@ async def async_setup_entry(hass, entry):
     except Exception:
         _LOGGER.exception("Unable to load playlist catalog")
         playlists={}
-    playback=Playback(coordinator.renderer,playlists,dt_util.now,anchors,providers,settings=settings)
+    playback=Playback(coordinator.renderer,playlists,dt_util.now,anchors,providers,settings=settings,window_options=entry.options)
     playback.programming_changed=lambda:async_dispatcher_send(hass,f"{DOMAIN}_{entry.entry_id}_programming")
     playback.notice=provider.notice
     def saved_settings():
@@ -115,8 +128,19 @@ async def async_setup_entry(hass, entry):
     registry = er.async_get(hass)
     for entity_id in retired_entities(er.async_entries_for_config_entry(registry, entry.entry_id), entry.entry_id, entry.data['mac']):
         registry.async_remove(entity_id)
-        _LOGGER.info("Retired duplicate WLED diagnostic %s; use native WLED entities", entity_id)
+        _LOGGER.info("Retired obsolete Matrix entity %s", entity_id)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    original_data=dict(entry.data)
+    original_title=entry.title
+    async def update_entry(hass, updated):
+        if provider.closed: return
+        # Geometry/identity reconfiguration still requires a full reload.
+        # Ordinary schedule option changes deliberately keep runtime state.
+        if dict(updated.data)!=original_data or updated.title!=original_title:
+            hass.config_entries.async_schedule_reload(updated.entry_id)
+            return
+        await playback.update_window_options(updated.options)
+    entry.async_on_unload(entry.add_update_listener(update_entry))
     async def tick(_now):
         await playback.evaluate()
     entry.async_on_unload(async_track_time_interval(hass,tick,timedelta(seconds=15)))

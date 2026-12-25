@@ -1,6 +1,7 @@
 """Pure scheduling policy. Dates and anchors supplied in local HA timezone."""
 from datetime import date, datetime, time, timedelta
 import random
+from .schedule_config import DEFAULT_OFFSETS, migrate_windows, resolve_windows
 
 # priority, date mode, first/last MMDD, holiday MMDD, expand, weight
 RULES = {
@@ -34,8 +35,6 @@ HOLIDAY_TRANSITION = {
     **{day: (75, 0, 20, 5) for day in range(102, 107)},
 }
 TRANSITION_COLLECTIONS = ("Christmas", "New Year", "Winter", "Zodiac")
-
-DEFAULT_OFFSETS = {"morning_start":-150,"morning_end":90,"evening_start":-90,"evening_end":150}
 
 def easter(y):
     a=y%19; b,c=divmod(y,100); d,e=divmod(b,4)
@@ -83,30 +82,44 @@ def eligible(name, day, mode, night=None, zodiac=None, hanukkah_start=None):
         return priority,17
     return priority,20-abs(distance) if near else base
 
-def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanukkah_start=None,airtime_factors=None):
+def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanukkah_start=None,
+               airtime_factors=None, *, windows=None, new_year_extension=True, occurrences=None):
+    """Apply the existing collection policy to independently resolved windows."""
     result=[]
-    for day,(rise,setting) in anchors.items():
-        windows=[]
-        if rise:
-            windows.append(("morning",rise+timedelta(minutes=offsets["morning_start"]),rise+timedelta(minutes=offsets["morning_end"])))
-        if setting:
-            windows.append(("evening",setting+timedelta(minutes=offsets["evening_start"]),setting+timedelta(minutes=offsets["evening_end"])))
+    if occurrences is None:
+        occurrences=resolve_windows(now,anchors,migrate_windows(offsets) if windows is None else windows)
+    instant=now.timestamp()
+    for occurrence in occurrences:
+        # Holiday selection belongs to the civil date on which the block
+        # actually starts, even if a solar offset crosses midnight.
+        day=occurrence.start.date()
+        window=occurrence.name
         for name in sorted(enabled):
             rule=eligible(name,day,mode,night,zodiac,hanukkah_start)
             if not rule: continue
             priority,weight=rule
             if airtime_factors and mode!="Priority":
                 weight=weight*airtime_factors.get(name,100)/100
-            for window,start,end in windows:
-                protected=False
-                if name=="Hanukkah":
-                    if window!="evening" or day!=now.date(): continue
-                    start=max(start,setting); protected=True
-                if name=="New Year" and day.month==12 and day.day==31 and window=="evening":
-                    end=datetime.combine(day+timedelta(days=1),time(1),tzinfo=now.tzinfo)
-                    protected=True
-                if start.timestamp()<=now.timestamp()<end.timestamp():
-                    result.append({"name":name,"window":window,"start":start,"end":end,"priority":priority,"weight":weight,"protected":protected,"key":f"{day}:{window}:{name}"+(f":{night}" if name=="Hanukkah" else f":{zodiac}" if name=="Zodiac" else "")})
+            start,end=occurrence.start,occurrence.end
+            protected=False
+            if name=="Hanukkah":
+                setting=anchors.get(day,(None,None))[1]
+                if window!="evening" or setting is None: continue
+                # An overnight window keeps the correct candle count after
+                # midnight, but cannot borrow a different night's artwork.
+                if hanukkah_start is not None:
+                    if (day-hanukkah_start).days+1!=night: continue
+                elif day!=now.date(): continue
+                start=max(start,setting,key=datetime.timestamp); protected=True
+            if name=="New Year" and day.month==12 and day.day==31 and window=="evening":
+                if new_year_extension:
+                    extension=datetime.combine(day+timedelta(days=1),time(1),tzinfo=now.tzinfo)
+                    end=max(end,extension,key=datetime.timestamp)
+                protected=True
+            if start.timestamp()<=instant<end.timestamp():
+                result.append({"name":name,"window":window,"start":start,"end":end,
+                               "priority":priority,"weight":weight,"protected":protected,
+                               "key":f"{occurrence.anchor_day}:{window}:{name}"+(f":{night}" if name=="Hanukkah" else f":{zodiac}" if name=="Zodiac" else "")})
     return result
 
 def choose(items,mode,previous=None,seed=""):
