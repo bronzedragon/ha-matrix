@@ -8,7 +8,7 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Build deterministic per-window animation lineups with airtime quotas, absolute clock slots, independent ordered collection rotations and slot-boundary recalculation.
 - Correct Christmas/New Year overlap using migration defaults; expose persisted native airtime factors and guide/airtime diagnostics.
 - Preserve individual slot duration, notification reservation/cooldown, manual control and the accepted renderer.
-- Physical acceptance pending. Native calendar selection, calendar mappings and window configuration remain separate stages.
+- Physical acceptance: PASS (user-reported, 2026-12-25). Both GitHub Actions workflows passed on commit `90e612f345736aa79c0c5aaab99419d7cbe162b6`. The immutable `v0.11.0-alpha.1` prerelease is the accepted weighted-programming checkpoint. Native calendar selection, calendar mappings and window configuration remain separate stages.
 
 ### Remaining v0.11.0 scope — remove hardcoded schedule times and weights
 
@@ -49,4 +49,4 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Complete regression, package management, and multiple-controller acceptance testing.
 - Verify legacy migration and rollback, final HACS/Hassfest validation, user and developer documentation, and stable GitHub release.
 
-Milestones are planned scope, not claims of completed implementation. This roadmap supersedes prior milestone numbering; v0.10.6 remains the accepted baseline until the v0.11 alpha passes physical acceptance.
+Milestones are planned scope, not claims of completed implementation. This roadmap supersedes prior milestone numbering; v0.10.6 remains the prior rollback baseline; v0.11.0-alpha.1 is the accepted development prerelease, not a production release.

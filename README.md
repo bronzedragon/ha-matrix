@@ -1,6 +1,6 @@
 # Matrix Display — v0.11.0-alpha.1 weighted programming preview
 
-Matrix Display extends Home Assistant's native WLED integration with seasonal artwork, native animation playback, weighted schedules, astronomical notifications and an authenticated adaptive preview. Based on Yard West Matrix v1.8.6.2. v0.10.6 remains the accepted baseline; this alpha requires physical playback acceptance before production release.
+Matrix Display extends Home Assistant's native WLED integration with seasonal artwork, native animation playback, weighted schedules, astronomical notifications and an authenticated adaptive preview. Based on Yard West Matrix v1.8.6.2. v0.10.6 remains the prior rollback baseline. v0.11.0-alpha.1 passed user-reported physical acceptance on 2026-12-25; it remains a prerelease while configurable calendar and window policy development continues.
 
 ## Installation
 Add this repository to HACS as a custom integration, download, restart Home Assistant, and add Matrix Display via Settings > Devices & services. Install native WLED for hardware controls and telemetry. Select its existing entry, accept mDNS discovery, or enter a host manually. One Matrix entry per MAC; reconfiguration retains identity. Native 2D geometry and a compatible existing segment are required for writes. The bundled production collection currently requires 20 × 20.
@@ -19,7 +19,7 @@ Disable legacy scheduling and stop legacy playback before enabling Matrix render
 | Version | Milestone | Status |
 | --- | --- | --- |
 | v0.10.6 | Production pre-release baseline | Accepted |
-| v0.11.0-alpha.1 | Time-weighted programming engine, Christmas/New Year overlap correction, native weight factors | Alpha |
+| v0.11.0-alpha.1 | Time-weighted programming engine, Christmas/New Year overlap correction, native weight factors | Accepted prerelease |
 | v0.11.0 | Configurable window and calendar policy | In progress |
 | v0.11.1 | Interactive programming guide | Planned |
 | v0.12.0 | Decouple images and animations into installable sub-packages | Planned |
