@@ -19,9 +19,11 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 ### Alpha 3 — native Holiday and Season mapping
 - Discover native Season sensor instances and select the authoritative astronomical or meteorological source. No hardcoded seasonal dates.
 - Discover native Holiday calendar instances and map exact calendar event summaries to holiday playlists. No hardcoded civil holiday dates or fallback calculations. Jewish Calendar remains authoritative for Hanukkah nights.
-- Expose holiday lead-in/lead-out windows and per-schedule enablement through Home Assistant. Missing or unavailable providers make only dependent schedules ineligible.
+- Expose holiday lead-in/lead-out windows through native options; existing per-collection enablement remains authoritative. Missing or unavailable providers make only dependent schedules ineligible.
+- Native mappings implemented, with explicit post-upgrade configuration, independent provider caches, and health diagnostics. Physical acceptance pending.
 
 ### Alpha 4 / remaining v0.11.0 policy scope
+- Add optional per-holiday All-Day Holiday Showcase: deterministic randomized 15–30 minute cadence, five-minute scene duration, replace or supplement normal windows, actual mapped holiday dates only, and idle periods. Preserve protection, authorization and manual override.
 - Make playlist and holiday weights, astronomical event weights, lookahead, notification cooldown and protected holiday priority configurable.
 - Store validated settings per controller; persist through restart and upgrade. Existing behavior becomes migration/reset defaults, not authoritative hardcoded runtime policy.
 - Support configuration import/export and reset to defaults.

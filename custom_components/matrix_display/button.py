@@ -1,3 +1,4 @@
+import asyncio
 from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 from .entity import RenderEntity
@@ -33,5 +34,7 @@ class Resume(RenderEntity,ButtonEntity):
 
 class Refresh(RenderEntity,ButtonEntity):
     async def async_press(self):
-        await self.entry.runtime_data.providers.refresh()
-        await self.entry.runtime_data.playback.evaluate()
+        coordinator=self.entry.runtime_data
+        await asyncio.gather(coordinator.providers.refresh(),
+            coordinator.providers.refresh_calendar_sources(coordinator.playback.calendar_config.calendars))
+        await coordinator.playback.evaluate()

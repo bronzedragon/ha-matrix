@@ -110,7 +110,8 @@ async def async_setup_entry(hass, entry):
     except Exception:
         _LOGGER.exception("Unable to load playlist catalog")
         playlists={}
-    playback=Playback(coordinator.renderer,playlists,dt_util.now,anchors,providers,settings=settings,window_options=entry.options)
+    playback=Playback(coordinator.renderer,playlists,dt_util.now,anchors,providers,settings=settings,window_options=entry.options,calendar_sources=provider.calendar_sources)
+    provider.native_status=lambda:playback.calendar_status
     playback.programming_changed=lambda:async_dispatcher_send(hass,f"{DOMAIN}_{entry.entry_id}_programming")
     playback.notice=provider.notice
     def saved_settings():
@@ -132,6 +133,15 @@ async def async_setup_entry(hass, entry):
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     original_data=dict(entry.data)
     original_title=entry.title
+    async def refresh_native(_now=None, *, force=False):
+        if provider.closed: return
+        ids=playback.calendar_config.calendars
+        selected=ids if force else {eid for eid in ids if provider.calendar_sources.due(eid)}
+        if selected:
+            await provider.refresh_calendar_sources(selected)
+        if not provider.closed:
+            await playback.evaluate()
+
     async def update_entry(hass, updated):
         if provider.closed: return
         # Geometry/identity reconfiguration still requires a full reload.
@@ -139,7 +149,10 @@ async def async_setup_entry(hass, entry):
         if dict(updated.data)!=original_data or updated.title!=original_title:
             hass.config_entries.async_schedule_reload(updated.entry_id)
             return
+        old_config=playback.calendar_config
         await playback.update_window_options(updated.options)
+        if old_config!=playback.calendar_config:
+            await refresh_native()
     entry.async_on_unload(entry.add_update_listener(update_entry))
     async def tick(_now):
         await playback.evaluate()
@@ -148,6 +161,9 @@ async def async_setup_entry(hass, entry):
         await provider.refresh()
         if not provider.closed: await playback.evaluate()
     entry.async_on_unload(async_track_time_interval(hass,refresh,timedelta(hours=6)))
+    # Retry unavailable/stale selected Holiday data without delaying astronomy.
+    entry.async_on_unload(async_track_time_interval(hass,refresh_native,timedelta(minutes=5)))
+    entry.async_create_background_task(hass,refresh_native(),"matrix native calendar refresh")
     entry.async_create_background_task(hass,refresh(),"matrix provider refresh")
     await playback.evaluate()
     return True

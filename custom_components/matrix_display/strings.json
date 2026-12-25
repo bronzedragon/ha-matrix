@@ -39,11 +39,13 @@
   "options": {
     "step": {
       "init": {
-        "title": "Operating windows",
-        "description": "Select the operating window to configure.",
+        "title": "Matrix scheduling configuration",
+        "description": "Configure operating windows, the authoritative native Season source, and exact native Holiday event mappings.",
         "menu_options": {
           "morning": "Morning operating window",
-          "evening": "Evening operating window"
+          "evening": "Evening operating window",
+          "season": "Season source",
+          "holiday": "Holiday mappings"
         }
       },
       "morning": {
@@ -72,10 +74,44 @@
           "stop_offset": "Stop solar offset (minutes)",
           "new_year_extension": "Extend New Year's Eve to 01:00"
         }
+      },
+      "season": {
+        "title": "Season source",
+        "description": "Select the native Season sensor whose current state controls seasonal eligibility. No alternate source is selected automatically.",
+        "data": {
+          "source": "Season sensor"
+        }
+      },
+      "holiday": {
+        "title": "Holiday mappings",
+        "description": "Select the collection to map to a native Holiday calendar event. Unmapped collections remain available for manual playback.",
+        "data": {
+          "collection": "Holiday collection"
+        }
+      },
+      "holiday_calendar": {
+        "title": "Holiday calendar",
+        "description": "Choose the native Holiday calendar for {collection}. Select Not configured to remove its mapping.",
+        "data": {
+          "calendar": "Holiday calendar"
+        }
+      },
+      "holiday_event": {
+        "title": "Holiday event mapping",
+        "description": "Map {collection} to an exact event name in {calendar}. Choose the actual holiday, not its observed-day variant, unless that is intentional. Lead days are applied around the event, not a hardcoded date; Priority mode retains exact-holiday behavior except Christmas and New Year’s Eve.",
+        "data": {
+          "summary": "Exact holiday event",
+          "lead_in": "Lead-in days",
+          "lead_out": "Lead-out days"
+        }
       }
     },
     "error": {
-      "invalid_window": "Invalid window. Start and Stop must differ; enter valid local times and whole-minute solar offsets."
+      "invalid_window": "Invalid window. Start and Stop must differ; enter valid local times and whole-minute solar offsets.",
+      "invalid_source": "Select a registered native provider.",
+      "calendar_unavailable": "The selected calendar is unavailable or its events could not be loaded. Try again when it is available.",
+      "no_events": "The selected calendar contains no all-day holiday events in the query range.",
+      "invalid_mapping": "Select an exact event and enter whole lead-in and lead-out days from 0 to 366."
     }
   }
 }

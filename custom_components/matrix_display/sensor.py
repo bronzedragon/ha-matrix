@@ -22,7 +22,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("current_program","Current program"),("next_program","Next program"),
             ("program_start","Program start"),("program_end","Program end"),
             ("programming_weights","Programming weights"),("airtime_allocation","Airtime allocation")]])
-        async_add_entities([OperatingWindowsSensor(entry,"operating_windows","Operating windows")])
+        async_add_entities([OperatingWindowsSensor(entry,"operating_windows","Operating windows"),
+                            ScheduleSourcesSensor(entry,"schedule_sources","Schedule sources")])
 
 class MatrixInfo(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
@@ -190,6 +191,24 @@ class OperatingWindowsSensor(ProgramEntity,SensorEntity):
                 "new_year_extension":p.new_year_extension,
                 "active_programming_window":{"name":p.plan["window"],"start":p.plan["start"].isoformat(),
                                               "end":p.plan["end"].isoformat()} if p.plan else None}
+
+
+class ScheduleSourcesSensor(ProgramEntity,SensorEntity):
+    """Explicit native schedule mappings and provider health."""
+    _attr_entity_category=EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self):
+        status=self.entry.runtime_data.playback.calendar_status
+        configured=status.get("configured_count",0)
+        ready=status.get("ready_count",0)
+        if status.get("errors"): return "Needs configuration"
+        if not configured: return "Not configured"
+        return "Ready" if ready==configured else "Degraded"
+
+    @property
+    def extra_state_attributes(self):
+        return self.entry.runtime_data.playback.calendar_status.copy()
 
 
 class ProviderSensor(RenderEntity,SensorEntity):

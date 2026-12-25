@@ -7,6 +7,13 @@ SEASONS = frozenset(("spring","summer","autumn","winter"))
 TTL = timedelta(hours=7)
 QUERY_DAYS = 368  # Covers the maximum 366-day schedule expansion plus overnight windows.
 
+def event_names(summary):
+    """Holiday combines names with semicolons; match complete names only."""
+    if not isinstance(summary, str) or not summary.strip():
+        return ()
+    return tuple(dict.fromkeys((summary, *(s.strip() for s in summary.split(";") if s.strip()))))
+
+
 def discover(entries, platform, domain):
     """Return enabled registry entities, including temporarily unavailable sources."""
     return tuple(sorted(e.entity_id for e in entries if e.platform==platform
@@ -57,6 +64,7 @@ class CalendarSources:
 
     def calendar(self, entity_id, day=None):
         if entity_id not in self.choices("holiday") or not available(self.state(entity_id)):
+            self.cache.pop(entity_id,None)
             return None
         cached=self.cache.get(entity_id)
         now=self.now()
@@ -73,7 +81,11 @@ class CalendarSources:
 
     def summaries(self, entity_id):
         cached=self.calendar(entity_id)
-        return tuple(sorted({row[0] for row in cached.records},key=str.casefold)) if cached else ()
+        return tuple(sorted({name for row in cached.records for name in event_names(row[0])},key=str.casefold)) if cached else ()
+
+    def due(self, entity_id):
+        cached=self.calendar(entity_id)
+        return cached is None or self.now()-cached.fetched>=timedelta(hours=6)
 
     async def refresh(self, selected=None):
         async with self.lock:
@@ -86,7 +98,7 @@ class CalendarSources:
             midnight=self.now().replace(hour=0,minute=0,second=0,microsecond=0)
             start=midnight-timedelta(days=QUERY_DAYS)
             end=midnight+timedelta(days=QUERY_DAYS+1)
-            for eid in sorted(ids):
+            async def fetch(eid):
                 if self.closed: return
                 try:
                     if not available(self.state(eid)): raise ValueError("Calendar unavailable")
@@ -96,7 +108,10 @@ class CalendarSources:
                     self.cache[eid]=CachedCalendar(records,self.now(),start.date(),end.date())
                     self.errors.pop(eid,None)
                 except Exception as err:
-                    self.cache.pop(eid,None); self.errors[eid]=str(err)
+                    if not self.closed:
+                        self.cache.pop(eid,None); self.errors[eid]=str(err)
+            # Individual timeouts and failed calendars do not delay unaffected calendars.
+            await asyncio.gather(*(fetch(eid) for eid in sorted(ids)))
 
     def close(self):
         self.closed=True; self.cache.clear(); self.errors.clear()

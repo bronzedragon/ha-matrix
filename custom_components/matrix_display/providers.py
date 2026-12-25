@@ -8,9 +8,15 @@ from .calendar_sources import CalendarSources
 from .lunar import FILTERS,parse_event,eligible
 from .notifications import SOLAR_FILTERS,solar_events,lunar_events,choose,clean_history
 
-DOMAINS=("sun","zodiac","jewish_calendar","solar_astronomy","moon","lunar_astronomy")
+DOMAINS=("sun","zodiac","jewish_calendar","solar_astronomy","moon","lunar_astronomy","season","holiday")
 SIGNS=set("aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces".split())
 PHASES=set("new_moon waxing_crescent first_quarter waxing_gibbous full_moon waning_gibbous last_quarter waning_crescent".split())
+
+async def get_calendar_events(hass,eid,start,end):
+    response=await hass.services.async_call("calendar","get_events",{"entity_id":eid,"start_date_time":start.isoformat(),"end_date_time":end.isoformat()},blocking=True,return_response=True)
+    records=response[eid]["events"]
+    if not isinstance(records,list): raise ValueError("Invalid calendar result")
+    return records
 
 class Providers:
     def __init__(self,hass,changed,settings):
@@ -26,6 +32,7 @@ class Providers:
         self.last_notice=clean_history(settings.get('notification_history',{}),dt_util.utcnow())
         self.active_notice=None
         self.closed=False
+        self.native_status=lambda:{}
         self.calendar_sources=CalendarSources(lambda:er.async_get(hass).entities.values(),
             hass.states.get,self.events,dt_util.now)
 
@@ -57,7 +64,10 @@ class Providers:
         start=self.start_date()
         if start is None: return None
         now=dt_util.now()
-        sunset=get_astral_event_date(self.hass,"sunset",now.date())
+        try:
+            sunset=get_astral_event_date(self.hass,"sunset",now.date())
+        except ValueError:
+            return None
         if sunset is None: return None
         n=(now.date()-start).days+int(now>=dt_util.as_local(sunset))
         return n if 1<=n<=8 else None
@@ -67,10 +77,7 @@ class Providers:
         return self.night(),zodiac.title() if zodiac else None,self.start_date()
 
     async def events(self,eid,start,end):
-        response=await self.hass.services.async_call("calendar","get_events",{"entity_id":eid,"start_date_time":start.isoformat(),"end_date_time":end.isoformat()},blocking=True,return_response=True)
-        records=response[eid]["events"]
-        if not isinstance(records,list): raise ValueError("Invalid calendar result")
-        return records
+        return await get_calendar_events(self.hass,eid,start,end)
 
     async def refresh(self):
         async with self.lock:
@@ -156,5 +163,8 @@ class Providers:
         sun=self.hass.states.get("sun.sun")
         available={"sun":bool(sun and sun.state not in ("unknown","unavailable")),"zodiac":bool(self.zodiac),"moon":bool(self.moon)}
         available.update({k:self.fresh_for(k) for k in DOMAINS if k in ("jewish_calendar","solar_astronomy","lunar_astronomy")})
+        native=self.native_status()
+        available["season"]=native.get("season",{}).get("status")=="ready"
+        available["holiday"]=any(v.get("status")=="ready" for v in native.get("holidays",{}).values())
         start=self.start_date(); night=self.night()
         return {"registered_providers":len(DOMAINS),"available_providers":sum(available.values()),"current_zodiac":self.zodiac,"moon_phase":self.moon,"hanukkah_start_date":start.isoformat() if start else None,"hanukkah_night":night or 0,"hanukkah_candle_count":night+1 if night else 0,"hanukkah_days_until":max(0,(start-dt_util.now().date()).days) if start else None,"upcoming_solar_events":len(self.solar) if self.fresh_for("solar_astronomy") else 0,"upcoming_lunar_events":len(self.lunar_candidates()),"available":available}

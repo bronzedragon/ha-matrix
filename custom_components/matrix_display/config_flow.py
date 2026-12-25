@@ -4,7 +4,8 @@ import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import selector, entity_registry as er
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import DOMAIN
@@ -13,6 +14,12 @@ from .schedule_config import (
     NEW_YEAR_OPTION, legacy_window, load_window_options, window_form_values,
     window_from_form, update_window_options,
 )
+
+from .calendar_sources import CalendarSources, discover
+from .calendar_policy import (
+    HOLIDAY_DEFAULTS, HolidayMapping, load_calendar_options, update_season, update_mapping,
+)
+from .providers import get_calendar_events
 
 PROBE_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError, KeyError, AttributeError)
 
@@ -107,10 +114,10 @@ class MatrixConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id='geometry',data_schema=vol.Schema(fields),errors=errors,description_placeholders={'dimensions':f"{info['matrix_width']} × {info['matrix_height']}" if info['matrix_width'] else 'Manual'})
 
 class MatrixOptionsFlow(config_entries.OptionsFlow):
-    """Edit one complete operating window atomically in native HA settings."""
+    """Edit native calendar mappings and complete operating windows atomically."""
 
     async def async_step_init(self,user_input=None):
-        return self.async_show_menu(step_id="init",menu_options=["morning","evening"])
+        return self.async_show_menu(step_id="init",menu_options=["morning","evening","season","holiday"])
 
     async def async_step_morning(self,user_input=None):
         return await self._window("morning",user_input)
@@ -159,3 +166,119 @@ class MatrixOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id=name,data_schema=vol.Schema(fields),errors=errors,
                                     description_placeholders={"status":("Saved window needs repair; review all values before saving."
                                         if name in configuration_errors else "")})
+
+    def _source_choices(self,platform):
+        domain="sensor" if platform=="season" else "calendar"
+        ids=discover(er.async_get(self.hass).entities.values(),platform,domain)
+        result={"none":"Not configured"}
+        for eid in ids:
+            state=self.hass.states.get(eid)
+            label=state.name if state is not None else eid
+            result[eid]=f"{label} ({eid})" if label!=eid else eid
+        return result
+
+    async def async_step_season(self,user_input=None):
+        config=load_calendar_options(self.config_entry.options)
+        choices=self._source_choices("season")
+        current=config.season or "none"
+        # Retain the exact prior selection if the registry entry is removed.
+        if current not in choices:
+            choices[current]=f"{current} (missing)"
+        errors={}
+        if user_input is not None:
+            chosen=user_input.get("source")
+            if chosen not in choices:
+                errors["base"]="invalid_source"
+            else:
+                return self.async_create_entry(title="",data=update_season(
+                    self.config_entry.options,None if chosen=="none" else chosen))
+        return self.async_show_form(step_id="season",data_schema=vol.Schema({
+            vol.Required("source",default=current):vol.In(choices)}),errors=errors)
+
+    async def async_step_holiday(self,user_input=None):
+        config=load_calendar_options(self.config_entry.options)
+        choices={name:f"{name} — {'mapped' if name in config.mappings else 'not mapped'}"
+                 for name in HOLIDAY_DEFAULTS}
+        if user_input is not None and user_input.get("collection") in choices:
+            self._holiday_name=user_input["collection"]
+            return await self.async_step_holiday_calendar()
+        return self.async_show_form(step_id="holiday",data_schema=vol.Schema({
+            vol.Required("collection",default="Christmas"):vol.In(choices)}))
+
+    async def _event_choices(self,eid):
+        coordinator=getattr(self.config_entry,"runtime_data",None)
+        provider=getattr(coordinator,"providers",None)
+        sources=getattr(provider,"calendar_sources",None)
+        temporary=sources is None or sources.closed
+        if temporary:
+            sources=CalendarSources(lambda:er.async_get(self.hass).entities.values(),
+                self.hass.states.get,lambda entity,first,last:get_calendar_events(self.hass,entity,first,last),dt_util.now)
+        try:
+            if sources.calendar(eid) is None or not sources.summaries(eid):
+                await sources.refresh([eid])
+            if sources.calendar(eid) is None:
+                return (), "calendar_unavailable"
+            names=sources.summaries(eid)
+            return names, None if names else "no_events"
+        finally:
+            if temporary: sources.close()
+
+    async def async_step_holiday_calendar(self,user_input=None):
+        name=self._holiday_name
+        config=load_calendar_options(self.config_entry.options)
+        existing=config.mappings.get(name)
+        choices=self._source_choices("holiday")
+        current=existing.calendar if existing else "none"
+        if current not in choices:
+            choices[current]=f"{current} (missing)"
+        errors={}
+        if user_input is not None:
+            current=user_input.get("calendar","none")
+            if current=="none":
+                return self.async_create_entry(title="",data=update_mapping(self.config_entry.options,name,None))
+            if current not in self._source_choices("holiday"):
+                errors["base"]="invalid_source"
+            else:
+                names,error=await self._event_choices(current)
+                if error:
+                    errors["base"]=error
+                else:
+                    self._holiday_calendar=current
+                    self._holiday_summaries=names
+                    return await self.async_step_holiday_event()
+        return self.async_show_form(step_id="holiday_calendar",data_schema=vol.Schema({
+            vol.Required("calendar",default=current if current in choices else "none"):vol.In(choices)}),
+            errors=errors,description_placeholders={"collection":name})
+
+    async def async_step_holiday_event(self,user_input=None):
+        name=self._holiday_name
+        eid=self._holiday_calendar
+        existing=load_calendar_options(self.config_entry.options).mappings.get(name)
+        before,after=HOLIDAY_DEFAULTS[name]
+        first=existing.lead_in if existing else before
+        last=existing.lead_out if existing else after
+        choices={value:value for value in self._holiday_summaries}
+        default=existing.summary if existing and existing.calendar==eid and existing.summary in choices else None
+        errors={}
+        if user_input is not None:
+            default=user_input.get("summary")
+            first=user_input.get("lead_in",first)
+            last=user_input.get("lead_out",last)
+            try:
+                if eid not in self._source_choices("holiday") or default not in choices:
+                    raise ValueError("Invalid event source")
+                if any(type(v) not in (int,float) or not 0<=v<=366 or int(v)!=v for v in (first,last)):
+                    raise ValueError("Invalid lead duration")
+                mapping=HolidayMapping(eid,default,int(first),int(last))
+            except (TypeError,ValueError,OverflowError):
+                errors["base"]="invalid_mapping"
+            else:
+                return self.async_create_entry(title="",data=update_mapping(self.config_entry.options,name,mapping))
+        # Do not preselect an unrelated event: the user explicitly chooses the exact name.
+        summary_field=vol.Required("summary",default=default) if default in choices else vol.Required("summary")
+        fields={summary_field:vol.In(choices)}
+        for key,value in (("lead_in",first),("lead_out",last)):
+            fields[vol.Required(key,default=value)]=selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0,max=366,step=1,mode=selector.NumberSelectorMode.BOX,unit_of_measurement="d"))
+        return self.async_show_form(step_id="holiday_event",data_schema=vol.Schema(fields),
+            errors=errors,description_placeholders={"collection":name,"calendar":eid})

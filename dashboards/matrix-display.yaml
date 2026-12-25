@@ -37,6 +37,7 @@ views:
           - sensor.yard_west_matrix_active_playlist
           - sensor.yard_west_matrix_active_operating_window
           - sensor.yard_west_matrix_operating_windows
+          - sensor.yard_west_matrix_schedule_sources
       - type: markdown
         title: Operating windows
         content: |
@@ -47,6 +48,21 @@ views:
           {% if not windows %}Operating-window configuration unavailable.{% endif %}
 
           Change time references in Settings → Devices & services → Matrix Display → Configure.
+      - type: markdown
+        title: Native schedule sources
+        content: |
+          {% set e = 'sensor.yard_west_matrix_schedule_sources' %}
+          {% set season = state_attr(e, 'season') or {} %}
+          {% set holidays = state_attr(e, 'holidays') or {} %}
+          **Season:** {{ season.get('state') or 'Not available' }} · {{ season.get('status','unknown') }}
+
+          | Collection | Source | Status |
+          | :--- | :--- | :--- |
+          {% for name, mapping in holidays.items() -%}
+          | {{ name }} | {{ mapping.get('summary','—') }} | {{ mapping.status | replace('_', ' ') }} |
+          {% endfor %}
+
+          Map sources in Settings → Devices & services → Matrix Display → Configure.
       - type: entities
         title: Programming
         entities:

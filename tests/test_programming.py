@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
+from calendar_fixture import native, Sources, OPTIONS
 
 ROOT=Path(__file__).resolve().parents[1]/"custom_components/matrix_display"
 package=types.ModuleType("matrix_programming_fixture")
@@ -15,6 +16,7 @@ package.__path__=[str(ROOT)]
 sys.modules[package.__name__]=package
 p=importlib.import_module(package.__name__+".programming")
 s=importlib.import_module(package.__name__+".schedule_rules")
+cp=importlib.import_module(package.__name__+".calendar_policy")
 Playback=importlib.import_module(package.__name__+".playlist").Playback
 LIBRARY=json.loads((ROOT/"playlists.json").read_text())["playlists"]
 CATALOG={n:[(name,sec) for name,sec in v["slots"]] for n,v in LIBRARY.items()}
@@ -24,7 +26,7 @@ def candidates(day,mode="Hybrid",night=None,zodiac="Capricorn",hour=17,factors=N
     now=datetime.combine(day,datetime.min.time(),timezone.utc).replace(hour=hour)
     anchors={day:(now.replace(hour=7),now.replace(hour=17))}
     return s.candidates(now,anchors,s.DEFAULT_OFFSETS,set(CATALOG),mode,night,zodiac,
-                        day-timedelta(days=night-1) if night else None,factors)
+                        day-timedelta(days=night-1) if night else None,factors,native=native(cp))
 
 
 class ProgrammingTests(unittest.TestCase):
@@ -47,11 +49,11 @@ class ProgrammingTests(unittest.TestCase):
         for day,expected in [(date(2026,12,23),None),(date(2026,12,25),None),
                              (date(2026,12,26),(95,15)),(date(2026,12,30),(95,70)),
                              (date(2027,1,1),(95,90)),(date(2027,1,2),None)]:
-            self.assertEqual(s.eligible("New Year",day,"Hybrid"),expected)
-        self.assertIsNone(s.eligible("New Year",date(2026,12,26),"Priority"))
-        self.assertEqual(s.eligible("Christmas",date(2026,12,25),"Hybrid"),(90,95))
-        self.assertIsNone(s.eligible("Zodiac",date(2026,12,24),"Hybrid",zodiac="Capricorn"))
-        self.assertIsNone(s.eligible("Zodiac",date(2026,12,23),"Hybrid"))
+            self.assertEqual(native(cp).eligible("New Year",day,"Hybrid"),expected)
+        self.assertIsNone(native(cp).eligible("New Year",date(2026,12,26),"Priority"))
+        self.assertEqual(native(cp).eligible("Christmas",date(2026,12,25),"Hybrid"),(90,95))
+        self.assertIsNone(native(cp).eligible("Zodiac",date(2026,12,24),"Hybrid",zodiac="Capricorn"))
+        self.assertIsNone(native(cp).eligible("Zodiac",date(2026,12,23),"Hybrid"))
 
     def test_priority_and_protection(self):
         day=date(2026,12,23)
@@ -158,7 +160,7 @@ class ProgrammingRuntimeTests(unittest.IsolatedAsyncioTestCase):
                                now.replace(hour=17,minute=0,second=0,microsecond=0))}
         self.r=FakeRenderer()
         self.pb=Playback(self.r,LIBRARY,lambda:self.now,anchors,lambda:(None,"Capricorn",None),
-                         settings={"renderer_enabled":enabled,"auto":auto})
+                         settings={"renderer_enabled":enabled,"auto":auto},window_options=OPTIONS,calendar_sources=Sources())
         self.addAsyncCleanup(self.pb.shutdown)
         return self.pb
 
@@ -304,7 +306,7 @@ class ProgrammingRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await self.wait_for(lambda:len(self.r.calls)==1)
         old_key=pb.plan["key"]
         fixed=cfg.Window(cfg.Endpoint("fixed",15*60),cfg.Endpoint("fixed",18*60))
-        options=cfg.update_window_options({},pb.offsets,"evening",fixed,False)
+        options=cfg.update_window_options(OPTIONS,pb.offsets,"evening",fixed,False)
         await pb.update_window_options(options)
         await self.wait_for(lambda:len(self.r.calls)==2)
         self.assertNotEqual(pb.plan["key"],old_key)
@@ -332,7 +334,7 @@ class ProgrammingRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await pb.manual_playlist()
         await self.wait_for(lambda:len(self.r.calls)==1)
         task=pb.task
-        options=cfg.update_window_options({},pb.offsets,"evening",
+        options=cfg.update_window_options(OPTIONS,pb.offsets,"evening",
             cfg.Window(cfg.Endpoint("fixed",900),cfg.Endpoint("fixed",1080)),False)
         await pb.update_window_options(options)
         self.assertIs(pb.task,task)
@@ -342,3 +344,34 @@ class ProgrammingRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await pb.resume()
         await self.wait_for(lambda:len(self.r.calls)==2)
         self.assertEqual(pb.owner,"automatic")
+
+    async def test_native_calendar_loss_and_recovery(self):
+        pb=self.setup_playback()
+        await pb.evaluate()
+        await self.wait_for(lambda:len(self.r.calls)==1)
+        self.assertIn("Christmas",pb.plan["weights"])
+        pb.calendar_sources.records_value=None
+        await pb.evaluate()
+        self.assertNotIn("Christmas",pb.plan["weights"])
+        self.assertIn("Winter",pb.plan["weights"])
+        self.assertEqual(pb.calendar_status["holidays"]["Christmas"]["status"],"unavailable")
+        from calendar_fixture import EVENTS
+        pb.calendar_sources.records_value=EVENTS
+        await pb.evaluate()
+        plan=pb.pending_programming[0] if pb.pending_programming else pb.plan
+        self.assertIn("Christmas",plan["weights"])
+        self.assertEqual(pb.calendar_status["holidays"]["Christmas"]["status"],"ready")
+
+    async def test_clear_mapping_preserves_manual_playback_and_windows(self):
+        pb=self.setup_playback()
+        pb.selected="Christmas"
+        await pb.manual_playlist()
+        await self.wait_for(lambda:len(self.r.calls)==1)
+        task=pb.task
+        options=cp.update_mapping(OPTIONS,"Christmas",None)
+        await pb.update_window_options(options)
+        self.assertIs(pb.task,task)
+        self.assertTrue(pb.override)
+        self.assertNotIn("Christmas",pb.plan["weights"])
+        self.assertEqual(pb.calendar_status["holidays"]["Christmas"]["status"],"unmapped")
+        self.assertEqual(pb.offsets,s.DEFAULT_OFFSETS)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0-alpha.3
+- Replace hardcoded civil holiday dates/algorithms and seasonal date ranges with explicit mappings to native Holiday calendars and a native Season sensor. No fallback provider or inferred date.
+- Add native configuration for a selected Season sensor and each holiday collection’s exact event name, independent calendar, and lead-in/lead-out days. Support exact semicolon-delimited names from combined Holiday events. Existing collection enable switches remain authoritative.
+- Preserve the Christmas/New Year weighting profile relative to mapped event dates, the duration-weighted engine, native Jewish Calendar candle nights and New Year’s Eve extension relative to the mapped New Year event.
+- Refresh selected calendar caches on setup, on mapping changes, on manual refresh and with 5-minute retry checks/6-hour renewals; isolate failures.
+- Add Schedule sources diagnostics and dashboard mapping-health example. Existing settings and artwork are retained; explicit mapping is required after upgrade.
+- All-Day Holiday Showcase and further configurable policy remain Alpha 4 scope; physical acceptance pending.
+
 ## 0.11.0-alpha.2
 - Add native per-controller Morning and Evening options forms, with independent enablement, fixed local times and sunrise/sunset offsets.
 - Preserve legacy offsets on migration and rollback; retire the four superseded offset number entities for this integration only.

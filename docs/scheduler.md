@@ -1,4 +1,4 @@
-# Weighted programming scheduler — v0.11.0-alpha.2
+# Weighted programming scheduler — v0.11.0-alpha.3
 
 The scheduler builds a complete, deterministic, chronological lineup of individual animations for each active morning or evening window. It preserves the existing production library, native WLED renderer, manual playlist controls, and astronomy provider/notification controls. The accepted v0.10.6 renderer remains unchanged.
 
@@ -16,7 +16,7 @@ A collection's base holiday/season weight is multiplied by its native **airtime 
 
 A weighted virtual midpoint scheduler chooses the next complete animation from each ordered collection rotation by elapsed seconds, not slot count. Short animations do not gain airtime merely because there are more of them. The final slot may be clipped to fit the window, and physical WLED setup/restoration can shorten the displayed portion by seconds. Equal inputs produce an identical guide on restart; elapsed slots are skipped and the current animation restarts for its remaining time (not at an exact pixel-frame position).
 
-Alpha 2 uses independently configured fixed or solar endpoints. See [operating-window configuration](schedule-configuration.md#stage-4--operating-windows-v0110-alpha2). The Christmas/New Year defaults below remain the Alpha 1 migration policy while configurable native calendar mapping is completed.
+Alpha 3 uses independently configured fixed or solar endpoints and exact native Season/Holiday provider mappings. See [native calendar configuration](schedule-configuration.md#stage-5--native-calendar-mappings-v0110-alpha3). The example profile below assumes actual Christmas Day and New Year’s Day mappings, default lead periods, and a winter Season sensor. The dates are illustrations of the relative policy, not hardcoded eligibility.
 
 | Date | Christmas | New Year | Winter | Zodiac |
 | --- | ---: | ---: | ---: | ---: |
@@ -29,9 +29,9 @@ Alpha 2 uses independently configured fixed or solar endpoints. See [operating-w
 | Dec 30 | 20 | 70 | 5 | 5 |
 | Dec 31–Jan 1 | 5 | 90 | 5 | 0 |
 | Jan 2–6 | 75 | 0 | 20 | 5 |
-| Jan 7–end of February | 0 | 0 | 17 | 3 |
+| After Christmas lead-out, while native season is winter | 0 | 0 | 17 | 3 |
 
-These are relative weights, not guaranteed percentages when other eligible holidays or user factors are present. New Year is never eligible before December 26 or after January 1 under these defaults. On December 31 the protected Hybrid evening is 100% New Year; on a protected Hanukkah evening, Hanukkah takes precedence. With all default December 23 collections available, a four-hour window plans 203 minutes Christmas, 25 minutes Winter, and 12 minutes Zodiac.
+These are relative weights, not guaranteed percentages when other eligible holidays or user factors are present. With these mappings and default lead days, New Year is ineligible before December 26 or after January 1; explicitly changing the lead days or selected event changes eligibility. On December 31 the protected Hybrid evening is 100% New Year (relative to the chosen event); on a protected Hanukkah evening, Hanukkah takes precedence. With all default December 23 collections available, a four-hour window plans 203 minutes Christmas, 25 minutes Winter, and 12 minutes Zodiac.
 
 ## Operation and diagnostics
 
@@ -52,6 +52,7 @@ New native entities (names are generated per device; inspect your registry for I
 | Airtime allocation | Planned minutes; `allocations` attribute with planned seconds/percent and observed seconds |
 | Christmas airtime factor (etc.) | Per-collection multiplier in percent |
 | Operating windows | Saved references, resolved base windows, effective active programming window |
+| Schedule sources | Explicit native provider mappings and health; source errors and current/next events |
 
 The guide attributes are excluded from Recorder and programming entities refresh on programming events rather than each pixel frame. A basic native programming guide is included in [the dashboard example](../dashboards/matrix-display.yaml). A dedicated visual guide is planned for v0.11.1.
 

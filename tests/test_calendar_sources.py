@@ -58,3 +58,25 @@ class CalendarSourceTests(unittest.IsolatedAsyncioTestCase):
         good={"summary":"New Year","start":"2027-01-01","end":"2027-01-02"}
         records=m.normalize([good,good,{},{"summary":"bad","start":"2027-01-02","end":"2027-01-01"}])
         self.assertEqual(records,(("New Year","2027-01-01","2027-01-02"),))
+
+    async def test_combined_titles_and_explicit_cache_invalidation(self):
+        self.events.return_value=[{"summary":"Christmas Day; Another holiday","start":"2026-12-25","end":"2026-12-26"}]
+        await self.sources.refresh(["calendar.us"])
+        self.assertEqual(self.sources.summaries("calendar.us"),("Another holiday","Christmas Day","Christmas Day; Another holiday"))
+        self.states["calendar.us"]=NS(state="unavailable")
+        self.assertIsNone(self.sources.records("calendar.us"))
+        self.states["calendar.us"]=NS(state="off")
+        self.assertIsNone(self.sources.records("calendar.us"))
+        self.assertTrue(self.sources.due("calendar.us"))
+        await self.sources.refresh(["calendar.us"])
+        self.assertFalse(self.sources.due("calendar.us"))
+
+    async def test_retry_at_six_hours_before_expiry(self):
+        await self.sources.refresh(["calendar.us"])
+        self.now+=timedelta(hours=5,minutes=59)
+        self.assertFalse(self.sources.due("calendar.us"))
+        self.now+=timedelta(minutes=1)
+        self.assertTrue(self.sources.due("calendar.us"))
+        self.assertIsNotNone(self.sources.records("calendar.us"))
+        self.now+=timedelta(hours=1)
+        self.assertIsNone(self.sources.records("calendar.us"))

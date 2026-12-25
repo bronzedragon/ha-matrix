@@ -52,4 +52,46 @@ Saved window settings apply live without restarting Home Assistant, reloading th
 5. Verify changes persist after Home Assistant restart; check the New Year’s Eve extension switch and sensor value.
 6. Verify Home Assistant logs, repairs and the native dashboard in Safari. No physical WLED/HA acceptance is implied by offline unit tests.
 
-Native Season/Holiday mappings, editable lead-in/lead-out policy and configurable notification policy remain subsequent stages. Alpha 2 continues using the accepted Alpha 1 eligibility and airtime defaults.
+Alpha 2 continues using the accepted Alpha 1 eligibility and airtime defaults; native calendar mapping and editable lead-in/lead-out policy become active in Stage 5.
+
+## Stage 5 — native calendar mappings (v0.11.0-alpha.3)
+
+**Upgrade:** Existing operating windows, enable switches, authorization, scheduling mode, airtime factors and manual controls remain unchanged. Native civil holiday dates are no longer computed internally. Configure the required sources after upgrading; until then unmapped seasonal/holiday collections are ineligible for automatic playback. Jewish Calendar, Zodiac and astronomical notifications retain their existing independent provider logic, and all manually selectable holiday artwork stays available. Rollback to the published Alpha 2 tag restores its legacy date policy, without deleting Alpha 3 options.
+
+### Selecting providers
+
+1. Install or configure native [Season](https://www.home-assistant.io/integrations/season/) and [Holiday](https://www.home-assistant.io/integrations/holiday/) in Home Assistant if not already installed. You may have both meteorological and astronomical Season instances.
+2. Open **Settings → Devices & services → Matrix Display → Configure → Season source**. Select the authoritative native Season sensor. The current reported season is used, including for overnight windows; the integration does not infer past/future season boundaries.
+3. Open **Holiday mappings**, select a collection, choose its native Holiday calendar, then select an exact event name and validate the lead-in/lead-out (whole days, 0–366). The event list is derived from that calendar’s all-day events; configure the actual holiday rather than an observed-day variant unless intentional. Repeat for the desired collections. Not configured removes the mapping. Leaving a collection unmapped does not remove artwork or change other mappings.
+4. Existing per-collection scheduling switches still control enablement. An available calendar mapping alone does not enable a disabled collection.
+
+The selected entity must belong to the native integration registry platform. Mapping entries may use different calendars. Multiple Holiday names combined with semicolons can be mapped either by the exact combined title or one complete semicolon-delimited name; matching is case-sensitive and never substring/fuzzy. Dates and exclusive all-day ends are taken from the native events. No date, locale, alternate calendar, or equivalent name is inferred. A public-holiday calendar may not offer every collection's event; choose an alternative native Holiday calendar with the required event or leave the collection unmapped.
+
+| Collection | Default lead-in | Default lead-out |
+| --- | ---: | ---: |
+| Christmas | 30 days | 12 days |
+| New Year (map actual New Year's Day) | 6 days | 0 days |
+| Easter, Halloween, Independence Day, Memorial Day, St Patrick, Thanksgiving, Valentine | 14 days | 3 days |
+
+**Weighted / Hybrid** use the configured lead periods. **Priority** retains exact holiday dates, except Christmas's configured holiday season and the day before the mapped New Year event if lead-in permits. The Christmas/New Year profile is relative to the mapped dates; changing the lead periods can broaden or narrow eligibility. The seasonal portion of the Christmas profile goes to the configured current season, not necessarily winter. The New Year's Eve extension and protected evening are now relative to the day before the selected New Year event. Hanukkah continues to use native Jewish Calendar and sunset.
+
+### Refresh and diagnostics
+
+The selected calendars are queried for all-day events across 368 days before and 369 days after today, refreshed on initial setup, mapping changes (if uncached), six-hour renewals, and manually via Refresh providers. A five-minute retry check handles missing/stale data; current Season sensor state is read during the 15-second scheduler evaluation. A missing, unavailable or expired mapped provider excludes only dependent collections. A successful empty calendar and an unavailable calendar are distinct. Calendar queries are concurrent for selected independent calendars and bounded to 60 seconds each. The integration does not automatically substitute another instance.
+
+Native **Schedule sources** sensor attributes:
+- `season`: selected entity, current value and status.
+- `holidays`: chosen calendar, exact name, lead-in/out, status, eligibility for today and current/next matching event.
+- `configured_count`, `ready_count`, `errors`, `source_errors`.
+- Status values include unmapped, unavailable, event_not_found, ready and invalid. A source with valid matching events may be ready even when today's date is outside its eligibility period.
+
+### Physical acceptance for Alpha 3
+
+- Install native Season and Holiday integrations if needed; choose the intended Season sensor.
+- Map Christmas and New Year to the actual event names from the selected calendar, using the default lead days. Confirm the Schedule sources sensor shows ready.
+- On Christmas Day, New Year is not eligible with the default lead-in; Christmas keeps its accepted dominant weight, with the selected season as appropriate. Test other holidays with actual calendar events, or review event mapping diagnostics and lead settings without changing the system clock.
+- Confirm existing operating windows and factors persist. Test source removal/unavailability, independent provider isolation, source recovery, mapping removal, and manual playback.
+- Verify both New Year protection and Hanukkah candle-night policy at their relevant dates; protected behavior is covered offline but future real-world date cases may require later observation.
+- Restart Home Assistant and confirm mappings persist. Verify no HA setup/repair warnings or Safari errors.
+
+Alpha 4 will add additional configurable policies and the optional All-Day Holiday Showcase; they are not part of this release.
