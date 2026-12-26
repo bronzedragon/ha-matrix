@@ -22,11 +22,11 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Expose holiday lead-in/lead-out windows through native options; existing per-collection enablement remains authoritative. Missing or unavailable providers make only dependent schedules ineligible.
 - Native mappings implemented, with explicit post-upgrade configuration, independent provider caches, and health diagnostics. Physical acceptance pending.
 
-### Alpha 4 / remaining v0.11.0 policy scope
+### Alpha 4 — All-Day Holiday Showcase and policy controls
 - Add optional per-holiday All-Day Holiday Showcase: deterministic randomized 15–30 minute cadence, five-minute scene duration, replace or supplement normal windows, actual mapped holiday dates only, and idle periods. Preserve protection, authorization and manual override.
 - Make playlist and holiday weights, astronomical event weights, lookahead, notification cooldown and protected holiday priority configurable.
-- Store validated settings per controller; persist through restart and upgrade. Existing behavior becomes migration/reset defaults, not authoritative hardcoded runtime policy.
-- Support configuration import/export and reset to defaults.
+- Store validated settings per controller; persist through restart and upgrade. Existing behavior remains the default.
+- Physical acceptance pending. Configuration import/export and reset to defaults remain outstanding for the next v0.11.0 policy milestone.
 - Preserve renderer authorization, automatic scheduling preferences, manual override behavior, notification safeguards and existing entity IDs.
 
 ## v0.11.1 — Interactive programming guide

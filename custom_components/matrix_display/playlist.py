@@ -8,6 +8,8 @@ from .schedule_config import load_window_options, resolve_windows
 from .calendar_policy import load_calendar_options, NativeSchedule
 from .programming import make_plan, build_programs, current_index, skip_program, remaining, Program
 from .notifications import stages
+from .policy_options import load_priorities
+from .showcase import load_showcase_options, eligible_showcases, build_showcase, protected_ranges
 
 def load_playlists(production):
     if not production: return {}
@@ -39,6 +41,12 @@ class Playback:
         self.calendar_sources=calendar_sources
         self.calendar_config=load_calendar_options(window_options or {})
         self.calendar_status={}
+        self.priorities=load_priorities(window_options or {})
+        self.showcase_enabled=settings.get("holiday_showcase_enabled") is True
+        self.showcase_policies,self.showcase_errors=load_showcase_options(window_options or {})
+        self.showcase_programs=[]; self.showcase_plan=None
+        self.showcase_skipped=set()
+        self.showcase_day=None
         self.enabled=set(settings.get("enabled",RULES))
         factors=settings.get("airtime_factors",{})
         if not isinstance(factors,dict): factors={}
@@ -66,7 +74,7 @@ class Playback:
     def settings(self):
         renderer_enabled,auto=self._shutdown_controls if self._shutdown_controls is not None else (self.r.enabled,self.auto)
         return {"mode":self.mode,"offsets":self.offsets,"enabled":sorted(self.enabled),"renderer_enabled":renderer_enabled,"auto":auto,
-                "airtime_factors":self.airtime_factors.copy()}
+                "airtime_factors":self.airtime_factors.copy(),"holiday_showcase_enabled":self.showcase_enabled}
 
     async def _save_controls(self):
         if self.persist_controls is not None:
@@ -178,6 +186,8 @@ class Playback:
         self.pending_programming=None
         if not plan:
             self.programs=[]
+        elif plan.get("showcase"):
+            self.programs=[p for p in self.showcase_programs if p.start.timestamp() not in self.showcase_skipped]
         elif boundary is not None and same_window:
             # Keep the part of the guide that has elapsed, and recalculate
             # remaining airtime without interrupting the completed program.
@@ -195,7 +205,7 @@ class Playback:
         return self.auto and self.r.enabled and not self.override
 
     async def _play_notice(self,plan):
-        if not self._automatic_allowed() or self.advance or plan["protected"]:
+        if not self._automatic_allowed() or self.advance or plan["protected"] or plan.get("showcase"):
             return
         notice=self.notice(plan,self.r.displays,"Solar" in self.enabled)
         if not notice or not self.reserve_notice: return
@@ -222,7 +232,16 @@ class Playback:
                 plan=self.plan
                 now=self.now()
                 index=current_index(self.programs,now)
-                if index is None: return
+                if index is None:
+                    if not plan.get("showcase"): return
+                    following=next((p for p in self.programs if p.start.timestamp()>now.timestamp()),None)
+                    if following is None: return
+                    self.active=None; self.position=0; self.current_program=None
+                    self.next_display=self.r.displays[following.display].name
+                    self.changed()
+                    # No renderer calls in the gap; ownership remains cancellable.
+                    await asyncio.sleep(max(.01,min(15,remaining(following.start,now))))
+                    continue
                 program=self.programs[index]
                 seconds=int(remaining(program.end,now))-1
                 if seconds<=0:
@@ -257,7 +276,12 @@ class Playback:
                     next_plan,catalog=self.pending_programming
                     self._install_programming(next_plan,catalog,previous=program.display,boundary=self.now())
                 elif self.advance:
-                    self.programs=skip_program(self.programs,index,self.now(),plan,self.program_catalog)
+                    if plan.get("showcase"):
+                        # Next skips this airing without shifting the clock guide.
+                        self.showcase_skipped.add(program.start.timestamp())
+                        self.programs=[p for p in self.programs if p.start.timestamp() not in self.showcase_skipped]
+                    else:
+                        self.programs=skip_program(self.programs,index,self.now(),plan,self.program_catalog)
                 else:
                     await self._play_notice(plan)
                     if self.r.error:
@@ -276,6 +300,7 @@ class Playback:
     async def next(self):
         async with self.lock:
             if self.task and not self.task.done():
+                if self.owner=="automatic" and self.plan and self.plan.get("showcase") and not self.current_program: return
                 self.advance=True
                 await self.r.stop()
 
@@ -309,17 +334,32 @@ class Playback:
                 raise
         await self.evaluate()
 
+    async def set_showcase(self,value):
+        async with self.lock:
+            previous=self.showcase_enabled
+            self.showcase_enabled=value
+            try:
+                await self._save_controls()
+            except Exception:
+                self.showcase_enabled=previous
+                raise
+        await self.evaluate()
+
     async def update_window_options(self,options):
         """Apply a config-entry options update without reloading the renderer."""
         windows,extension,errors=load_window_options(options,self.offsets)
         calendar_config=load_calendar_options(options)
+        policies,showcase_errors=load_showcase_options(options)
+        priorities=load_priorities(options)
         async with self.lock:
-            if (windows,extension,errors,calendar_config)==(self.windows,self.new_year_extension,self.window_errors,self.calendar_config):
+            if (windows,extension,errors,calendar_config,policies,showcase_errors,priorities)==(self.windows,self.new_year_extension,self.window_errors,self.calendar_config,self.showcase_policies,self.showcase_errors,self.priorities):
                 return
             self.windows=windows
             self.new_year_extension=extension
             self.window_errors=errors
             self.calendar_config=calendar_config
+            self.showcase_policies=policies; self.showcase_errors=showcase_errors
+            self.priorities=priorities
         await self.evaluate()
 
     async def evaluate(self):
@@ -334,7 +374,7 @@ class Playback:
             self.items=candidates(now,anchors,self.offsets,allowed,self.mode,
                                   night,zodiac,start,self.airtime_factors,
                                   windows=self.windows,new_year_extension=self.new_year_extension,
-                                  occurrences=self.window_occurrences,native=native)
+                                  occurrences=self.window_occurrences,native=native,priorities=self.priorities)
             catalog={}
             self.schedule_errors={}
             for item in self.items:
@@ -346,6 +386,38 @@ class Playback:
                 except ValueError as err:
                     self.schedule_errors[name]=str(err)
             plan=make_plan(self.items,catalog,self.mode,self.r.data["mac"])
+            if self.showcase_day!=now.date():
+                self.showcase_day=now.date(); self.showcase_skipped.clear()
+            self.showcase_plan=None; self.showcase_programs=[]
+            if self.showcase_enabled:
+                names=eligible_showcases(native,now.date(),allowed,self.showcase_policies)
+                showcase_catalog={}
+                weights={}; priorities={}
+                for name in names:
+                    try:
+                        showcase_catalog[name]=self.slots(name)
+                    except ValueError as err:
+                        self.schedule_errors[name]=str(err); continue
+                    rule=native.eligible(name,now.date(),self.mode)
+                    if rule:
+                        _,weights[name]=rule
+                        priorities[name]=self.priorities[name]
+                        if self.mode!="Priority": weights[name]*=self.airtime_factors.get(name,100)/100
+                if self.mode=="Priority" and priorities:
+                    names=[max(priorities,key=lambda n:(priorities[n],n))]
+                self.showcase_plan,self.showcase_programs=build_showcase(
+                    now,names,self.showcase_policies,showcase_catalog,weights,priorities,
+                    self.r.data["mac"],self.window_occurrences,protected_ranges(
+                        now,self.window_occurrences,native,self.mode,allowed,anchors,start,self.new_year_extension))
+                if self.showcase_plan:
+                    # Candle-night and NYE protections trump even a replacement showcase.
+                    protected=[i for i in self.items if i["protected"]]
+                    protected_plan=make_plan(protected,catalog,"Hybrid",self.r.data["mac"])
+                    if protected_plan:
+                        plan=protected_plan
+                    elif plan is None or self.showcase_plan["behavior"]=="replace":
+                        plan=self.showcase_plan
+                        catalog=showcase_catalog
             old_key=self.plan["key"] if self.plan else None
             new_key=plan["key"] if plan else None
             running=self.owner=="automatic" and self.task is not None and not self.task.done()
@@ -355,7 +427,7 @@ class Playback:
                 # boundary. A removed collection, protected change, or window
                 # change takes effect immediately.
                 if (running and self._automatic_allowed() and self.current_program and
-                    plan and self.plan and self.current_program.collection in plan["weights"] and
+                    plan and self.plan and not plan.get("showcase") and not self.plan.get("showcase") and self.current_program.collection in plan["weights"] and
                     self.plan["window"]==plan["window"] and self.plan["start"].timestamp()==plan["start"].timestamp() and
                     self.plan["end"].timestamp()==plan["end"].timestamp() and self.plan["protected"]==plan["protected"] and
                     (not plan["protected"] or self.plan["weights"].keys()==plan["weights"].keys())):
@@ -370,7 +442,7 @@ class Playback:
             if self.owner=="automatic" and (self.task is None or self.task.done()):
                 await self._stop()
             if plan and self.owner=="idle" and plan["key"]!=self.failed_key:
-                if current_index(self.programs,now) is not None:
+                if current_index(self.programs,now) is not None or (plan.get("showcase") and any(p.start.timestamp()>now.timestamp() for p in self.programs)):
                     self.owner="automatic"
                     self.task=asyncio.create_task(self.run_programming())
             self.changed()

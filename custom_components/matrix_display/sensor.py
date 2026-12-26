@@ -23,7 +23,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("program_start","Program start"),("program_end","Program end"),
             ("programming_weights","Programming weights"),("airtime_allocation","Airtime allocation")]])
         async_add_entities([OperatingWindowsSensor(entry,"operating_windows","Operating windows"),
-                            ScheduleSourcesSensor(entry,"schedule_sources","Schedule sources")])
+                            ScheduleSourcesSensor(entry,"schedule_sources","Schedule sources"),
+                            ShowcaseSensor(entry,"holiday_showcase","Holiday showcase")])
 
 class MatrixInfo(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
@@ -121,7 +122,7 @@ class ProgrammingSensor(ProgramEntity,SensorEntity):
         if self.key=="programming_schedule": return len(p.programs)
         if self.key=="current_program": return self.renderer.displays[current.display].name if current else "None"
         if self.key=="next_program":
-            following=index+1 if index is not None else None
+            following=index+1 if index is not None else next((i for i,program in enumerate(p.programs) if program.start.timestamp()>p.now().timestamp()),None)
             return self.renderer.displays[p.programs[following].display].name if following is not None and following<len(p.programs) else "None"
         if self.key=="program_start": return current.start if current else None
         if self.key=="program_end": return current.end if current else None
@@ -140,7 +141,7 @@ class ProgrammingSensor(ProgramEntity,SensorEntity):
                     "pending_replan":p.pending_programming is not None}
         if self.key=="programming_weights":
             return {"weights":p.plan["weights"] if p.plan else {},
-                    "airtime_factors":p.airtime_factors.copy()}
+                    "airtime_factors":p.airtime_factors.copy(),"priorities":p.priorities.copy()}
         if self.key=="airtime_allocation":
             planned=airtime(p.programs)
             total=sum(planned.values())
@@ -211,6 +212,34 @@ class ScheduleSourcesSensor(ProgramEntity,SensorEntity):
         return self.entry.runtime_data.playback.calendar_status.copy()
 
 
+class ShowcaseSensor(ProgramEntity,SensorEntity):
+    _unrecorded_attributes=frozenset({"programs"})
+
+    @property
+    def native_value(self):
+        p=self.entry.runtime_data.playback
+        if not p.showcase_enabled: return "Disabled"
+        if not p.showcase_plan: return "No mapped holiday today"
+        if not p._automatic_allowed(): return "Paused"
+        if not p.plan or not p.plan.get("showcase"): return "Normal programming"
+        if p.failed_key==p.plan["key"]: return "Playback error"
+        if p.current_program: return "Playing"
+        return "Waiting" if any(slot.start.timestamp()>p.now().timestamp() and slot.start.timestamp() not in p.showcase_skipped for slot in p.showcase_programs) else "Complete"
+
+    @property
+    def extra_state_attributes(self):
+        p=self.entry.runtime_data.playback
+        plan=p.showcase_plan or {}
+        slots=[slot for slot in p.showcase_programs if slot.start.timestamp() not in p.showcase_skipped]
+        next_slot=next((slot for slot in slots if slot.start.timestamp()>p.now().timestamp()),None)
+        return {"enabled":p.showcase_enabled,"date":p.showcase_day.isoformat() if p.showcase_day else None,
+                "behavior":plan.get("behavior"),"collections":plan.get("collections",[]),
+                "excluded_collections":plan.get("excluded_collections",[]),"policy":plan.get("policy"),
+                "errors":p.showcase_errors,"next_start":next_slot.start.isoformat() if next_slot else None,
+                "slot_count":len(slots),"programs":[{"collection":s.collection,"display":self.renderer.displays[s.display].name,
+                "start":s.start.isoformat(),"end":s.end.isoformat(),"seconds":s.seconds} for s in slots]}
+
+
 class ProviderSensor(RenderEntity,SensorEntity):
     def __init__(self,entry,key,name):
         super().__init__(entry,key,name); self.key=key
@@ -236,7 +265,7 @@ class NoticeSensor(RenderEntity,SensorEntity):
         p=self.entry.runtime_data.providers
         playback=self.entry.runtime_data.playback
         now=dt_util.now()
-        return pending(p.events_pending(self.renderer.displays,"Solar" in playback.enabled),now,clean_history(p.last_notice,now),self.renderer.displays)
+        return pending(p.events_pending(self.renderer.displays,"Solar" in playback.enabled),now,clean_history(p.last_notice,now),self.renderer.displays,p.notice_policy)
     @property
     def native_value(self):
         p=self.entry.runtime_data.providers

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0-alpha.4
+- Add opt-in All-Day Holiday Showcase for actual mapped civil holiday dates. Default Christmas cadence: deterministic random 15–30 minute start-to-start intervals, five-minute scene slots, no immediate repeats where alternatives exist.
+- Add per-holiday Replace/Supplement and cadence controls, persisted master switch, native guide/status sensor and dashboard example. Respect authorization, manual override, enabled collections, protected programming, local midnight/DST and WLED restoration. Next skips a showcase without compressing the guide.
+- Add collection priority controls and astronomical lookahead/lookback, cooldown, solar/lunar weight and no-notice weight options. Preserve existing effective airtime factors and defaults.
+- Configuration import/export and reset remain outstanding; physical acceptance pending.
+
 ## 0.11.0-alpha.3
 - Replace hardcoded civil holiday dates/algorithms and seasonal date ranges with explicit mappings to native Holiday calendars and a native Season sensor. No fallback provider or inferred date.
 - Add native configuration for a selected Season sensor and each holiday collection’s exact event name, independent calendar, and lead-in/lead-out days. Support exact semicolon-delimited names from combined Holiday events. Existing collection enable switches remain authoritative.

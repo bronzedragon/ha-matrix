@@ -177,6 +177,10 @@ class NativeSchedule:
         choices = [e for e in events if -after <= e.distance(day) <= before]
         return min(choices, key=lambda e: (abs(e.distance(day)), e.start, e.end, e.summary)) if choices else None
 
+    def actual_event(self, name, day):
+        """Exact mapped event date, exclusive end; no lead-in or lead-out."""
+        return next((e for e in self.events.get(name) or () if e.start <= day < e.end), None)
+
     def new_year_eve(self, day, mode):
         event = self.match("New Year", day, mode)
         return bool(event and (event.start-day).days == 1)

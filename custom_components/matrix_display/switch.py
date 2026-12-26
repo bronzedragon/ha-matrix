@@ -5,7 +5,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     p=entry.runtime_data.playback
     entities=[RendererSwitch(entry,"renderer_enabled","Renderer enabled")]
     if p.library:
-        entities.extend([PlaybackSwitch(entry,k,n) for k,n in [("auto","Automatic scheduling"),("repeat","Playlist repeat"),("shuffle","Playlist shuffle")]])
+        entities.extend([PlaybackSwitch(entry,k,n) for k,n in [("auto","Automatic scheduling"),("showcase_enabled","Holiday showcase"),("repeat","Playlist repeat"),("shuffle","Playlist shuffle")]])
         entities.extend(CollectionSwitch(entry,"schedule_"+n.lower().replace(" ","_"),n+" scheduling",n) for n in sorted(p.library))
     from .lunar import FILTERS
     entities.append(LunarSwitch(entry,"lunar_notices","Lunar notices",None))
@@ -29,6 +29,7 @@ class PlaybackSwitch(RenderEntity,SwitchEntity):
     async def set(self,value):
         p=self.entry.runtime_data.playback
         if self.key=="auto": await p.set_auto(value)
+        elif self.key=="showcase_enabled": await p.set_showcase(value)
         else: setattr(p,self.key,value); p.changed()
     async def async_turn_on(self,**kwargs): await self.set(True)
     async def async_turn_off(self,**kwargs): await self.set(False)

@@ -40,12 +40,15 @@
     "step": {
       "init": {
         "title": "Matrix scheduling configuration",
-        "description": "Configure operating windows, the authoritative native Season source, and exact native Holiday event mappings.",
+        "description": "Configure operating windows, native calendar mappings, holiday showcases, priorities and astronomical notice policy.",
         "menu_options": {
           "morning": "Morning operating window",
           "evening": "Evening operating window",
           "season": "Season source",
-          "holiday": "Holiday mappings"
+          "holiday": "Holiday mappings",
+          "showcase": "Holiday showcase",
+          "priority": "Collection priority",
+          "notices": "Astronomical notices"
         }
       },
       "morning": {
@@ -104,6 +107,49 @@
           "lead_in": "Lead-in days",
           "lead_out": "Lead-out days"
         }
+      },
+      "showcase": {
+        "title": "Holiday showcase",
+        "description": "Choose a civil holiday with an exact native Holiday event mapping. Enable the separate Holiday showcase switch to activate this feature.",
+        "data": {
+          "collection": "Holiday collection"
+        }
+      },
+      "showcase_policy": {
+        "title": "Showcase: {collection}",
+        "description": "Intervals are start-to-start. Duration must be shorter than the minimum interval. Supplement schedules only outside configured normal windows. Protected candle nights and New Year’s Eve take precedence.",
+        "data": {
+          "enabled": "Enable showcase for this holiday",
+          "mode": "Normal programming behavior",
+          "min_interval": "Minimum interval (minutes)",
+          "max_interval": "Maximum interval (minutes)",
+          "duration": "Scene duration (minutes)"
+        }
+      },
+      "priority": {
+        "title": "Collection priority",
+        "description": "Priority governs the Priority scheduling mode, competing protected Hybrid windows and conflicting showcase policies. Use airtime factor entities to adjust weighted programming.",
+        "data": {
+          "collection": "Collection"
+        }
+      },
+      "priority_value": {
+        "title": "Priority: {collection}",
+        "data": {
+          "priority": "Priority (higher wins)"
+        }
+      },
+      "notices": {
+        "title": "Astronomical notification policy",
+        "description": "Adjust the event time horizon, cooldown and relative notice weights. A source weight of zero suppresses that source. Protected windows and showcase gaps never play notices.",
+        "data": {
+          "lookahead": "Lookahead (days)",
+          "lookback": "Lookback (days)",
+          "cooldown": "Cooldown (minutes)",
+          "solar_weight": "Solar notice weight (%)",
+          "lunar_weight": "Lunar notice weight (%)",
+          "no_notice_weight": "No-notice selection weight"
+        }
       }
     },
     "error": {
@@ -111,7 +157,9 @@
       "invalid_source": "Select a registered native provider.",
       "calendar_unavailable": "The selected calendar is unavailable or its events could not be loaded. Try again when it is available.",
       "no_events": "The selected calendar contains no all-day holiday events in the query range.",
-      "invalid_mapping": "Select an exact event and enter whole lead-in and lead-out days from 0 to 366."
+      "invalid_mapping": "Select an exact event and enter whole lead-in and lead-out days from 0 to 366.",
+      "invalid_showcase": "Duration must be shorter than the minimum interval, with minimum no greater than maximum.",
+      "invalid_policy": "Enter valid whole-number policy values."
     }
   }
 }

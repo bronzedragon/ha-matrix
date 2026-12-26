@@ -43,3 +43,15 @@ class Notifications(unittest.TestCase):
         self.assertIsNone(n.choose([self.event],self.now,{},self.plan,self.displays,lambda options,weights,k:[options[0]]))
     def test_history_expiry(self):
         self.assertEqual(n.clean_history({"old":(self.now-timedelta(days=21)).isoformat(),"bad":"no"},self.now),{})
+    def test_configurable_policy_and_showcase_guard(self):
+        policy=n.NoticePolicy(lookahead=2,lookback=0,cooldown=0)
+        self.assertEqual(n.pending([self.event],self.now,{},self.displays,policy),[])
+        near=n.Notification("near","lunar_blue",self.now+timedelta(days=1),"Blue Moon","lunar")
+        self.assertEqual(n.choose([near],self.now,{"another":self.now.isoformat()},self.plan,self.displays,self.select,policy),near)
+        self.assertIsNone(n.choose([near],self.now,{},dict(self.plan,showcase=True),self.displays,self.select,policy))
+        self.assertEqual(n.pending([near],self.now,{},self.displays,n.NoticePolicy(lunar_weight=0)),[])
+        weights=[]
+        def chooser(options,weights_arg=None,k=1,**kwargs):
+            weights.extend(kwargs["weights"]); return [options[-1]]
+        n.choose([near],self.now,{},self.plan,self.displays,chooser,n.NoticePolicy(lunar_weight=200,no_notice_weight=30))
+        self.assertEqual(weights,[30,38])

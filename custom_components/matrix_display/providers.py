@@ -5,6 +5,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 from .calendar_sources import CalendarSources
+from .policy_options import NoticePolicy
 from .lunar import FILTERS,parse_event,eligible
 from .notifications import SOLAR_FILTERS,solar_events,lunar_events,choose,clean_history
 
@@ -33,6 +34,7 @@ class Providers:
         self.active_notice=None
         self.closed=False
         self.native_status=lambda:{}
+        self.notice_policy=NoticePolicy()
         self.calendar_sources=CalendarSources(lambda:er.async_get(hass).entities.values(),
             hass.states.get,self.events,dt_util.now)
 
@@ -140,7 +142,7 @@ class Providers:
         return events
 
     def notice(self,plan,displays,solar_enabled=True):
-        return choose(self.events_pending(displays,solar_enabled),dt_util.now(),self.last_notice,plan,displays)
+        return choose(self.events_pending(displays,solar_enabled),dt_util.now(),self.last_notice,plan,displays,policy=self.notice_policy)
 
     async def reserve(self,event):
         now=dt_util.utcnow()

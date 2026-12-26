@@ -20,6 +20,9 @@ from .calendar_policy import (
     HOLIDAY_DEFAULTS, HolidayMapping, load_calendar_options, update_season, update_mapping,
 )
 from .providers import get_calendar_events
+from .showcase import ShowcasePolicy, load_showcase_options, update_showcase
+from .policy_options import (load_priorities, update_priority, NoticePolicy, load_notice_policy, update_notice_policy)
+from dataclasses import asdict
 
 PROBE_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError, KeyError, AttributeError)
 
@@ -117,7 +120,7 @@ class MatrixOptionsFlow(config_entries.OptionsFlow):
     """Edit native calendar mappings and complete operating windows atomically."""
 
     async def async_step_init(self,user_input=None):
-        return self.async_show_menu(step_id="init",menu_options=["morning","evening","season","holiday"])
+        return self.async_show_menu(step_id="init",menu_options=["morning","evening","season","holiday","showcase","priority","notices"])
 
     async def async_step_morning(self,user_input=None):
         return await self._window("morning",user_input)
@@ -282,3 +285,89 @@ class MatrixOptionsFlow(config_entries.OptionsFlow):
                 selector.NumberSelectorConfig(min=0,max=366,step=1,mode=selector.NumberSelectorMode.BOX,unit_of_measurement="d"))
         return self.async_show_form(step_id="holiday_event",data_schema=vol.Schema(fields),
             errors=errors,description_placeholders={"collection":name,"calendar":eid})
+
+    @staticmethod
+    def _whole_minutes(key,default,low,high,unit="min"):
+        return (vol.Required(key,default=default),selector.NumberSelector(
+            selector.NumberSelectorConfig(min=low,max=high,step=1,
+                mode=selector.NumberSelectorMode.BOX,unit_of_measurement=unit)))
+
+    @staticmethod
+    def _integer(value):
+        if type(value) not in (int,float) or int(value)!=value:
+            raise ValueError("Whole number required")
+        return int(value)
+
+    async def async_step_showcase(self,user_input=None):
+        choices={name:name for name in HOLIDAY_DEFAULTS}
+        if user_input is not None and user_input.get("collection") in choices:
+            self._showcase_name=user_input["collection"]
+            return await self.async_step_showcase_policy()
+        return self.async_show_form(step_id="showcase",data_schema=vol.Schema({
+            vol.Required("collection",default="Christmas"):vol.In(choices)}))
+
+    async def async_step_showcase_policy(self,user_input=None):
+        name=self._showcase_name
+        policies,_=load_showcase_options(self.config_entry.options)
+        values=asdict(policies[name])
+        errors={}
+        if user_input is not None:
+            values.update(user_input)
+            try:
+                policy=ShowcasePolicy(enabled=values["enabled"],mode=values["mode"],
+                    **{k:self._integer(values[k]) for k in ("min_interval","max_interval","duration")})
+            except (ValueError,TypeError,OverflowError):
+                errors["base"]="invalid_showcase"
+            else:
+                return self.async_create_entry(title="",data=update_showcase(self.config_entry.options,name,policy))
+        fields={vol.Required("enabled",default=values["enabled"]):bool,
+                vol.Required("mode",default=values["mode"]):vol.In({"replace":"Replace normal windows","supplement":"Outside normal windows"})}
+        for key,low,high in (("min_interval",2,120),("max_interval",2,120),("duration",1,15)):
+            field,adapter=self._whole_minutes(key,values[key],low,high)
+            fields[field]=adapter
+        return self.async_show_form(step_id="showcase_policy",data_schema=vol.Schema(fields),
+            errors=errors,description_placeholders={"collection":name})
+
+    async def async_step_priority(self,user_input=None):
+        choices={name:name for name in load_priorities(self.config_entry.options) if name!="Solar"}
+        if user_input is not None and user_input.get("collection") in choices:
+            self._priority_name=user_input["collection"]
+            return await self.async_step_priority_value()
+        return self.async_show_form(step_id="priority",data_schema=vol.Schema({
+            vol.Required("collection",default="Christmas"):vol.In(choices)}))
+
+    async def async_step_priority_value(self,user_input=None):
+        name=self._priority_name
+        current=load_priorities(self.config_entry.options)[name]
+        errors={}
+        if user_input is not None:
+            try:
+                updated=update_priority(self.config_entry.options,name,self._integer(user_input["priority"]))
+            except (ValueError,TypeError,OverflowError,KeyError):
+                errors["base"]="invalid_policy"
+            else:
+                return self.async_create_entry(title="",data=updated)
+        return self.async_show_form(step_id="priority_value",data_schema=vol.Schema({
+            vol.Required("priority",default=current):selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0,max=10000,step=1,mode=selector.NumberSelectorMode.BOX))}),
+            errors=errors,description_placeholders={"collection":name})
+
+    async def async_step_notices(self,user_input=None):
+        values=asdict(load_notice_policy(self.config_entry.options))
+        errors={}
+        if user_input is not None:
+            values.update(user_input)
+            try:
+                policy=NoticePolicy(**{k:self._integer(v) for k,v in values.items()})
+            except (ValueError,TypeError,OverflowError):
+                errors["base"]="invalid_policy"
+            else:
+                return self.async_create_entry(title="",data=update_notice_policy(self.config_entry.options,policy))
+        fields={}
+        for key,low,high,unit in (("lookahead",0,14,"d"),("lookback",0,3,"d"),("cooldown",0,1440,"min"),
+                ("solar_weight",0,1000,"%"),("lunar_weight",0,1000,"%")):
+            field,adapter=self._whole_minutes(key,values[key],low,high,unit)
+            fields[field]=adapter
+        fields[vol.Required("no_notice_weight",default=values["no_notice_weight"])]=selector.NumberSelector(
+            selector.NumberSelectorConfig(min=1,max=10000,step=1,mode=selector.NumberSelectorMode.BOX))
+        return self.async_show_form(step_id="notices",data_schema=vol.Schema(fields),errors=errors)

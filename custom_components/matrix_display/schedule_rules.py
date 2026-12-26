@@ -6,7 +6,7 @@ from .schedule_config import DEFAULT_OFFSETS, migrate_windows, resolve_windows
 from .calendar_policy import PRIORITIES as RULES, NativeSchedule, load_calendar_options
 
 def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanukkah_start=None,
-               airtime_factors=None, *, windows=None, new_year_extension=True, occurrences=None, native=None):
+               airtime_factors=None, *, windows=None, new_year_extension=True, occurrences=None, native=None, priorities=None):
     """Apply explicitly mapped native calendar policy to resolved windows."""
     if native is None:
         native=NativeSchedule(load_calendar_options({}),None,{})
@@ -23,6 +23,7 @@ def candidates(now, anchors, offsets, enabled, mode, night=None,zodiac=None,hanu
             rule=native.eligible(name,day,mode,night,zodiac,hanukkah_start)
             if not rule: continue
             priority,weight=rule
+            if priorities: priority=priorities.get(name,priority)
             if airtime_factors and mode!="Priority":
                 weight=weight*airtime_factors.get(name,100)/100
             start,end=occurrence.start,occurrence.end

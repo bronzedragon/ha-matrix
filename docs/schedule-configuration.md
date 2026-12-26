@@ -95,3 +95,28 @@ Native **Schedule sources** sensor attributes:
 - Restart Home Assistant and confirm mappings persist. Verify no HA setup/repair warnings or Safari errors.
 
 Alpha 4 will add additional configurable policies and the optional All-Day Holiday Showcase; they are not part of this release.
+
+## Stage 6 — Holiday Showcase (v0.11.0-alpha.4)
+
+The master **Holiday showcase** switch starts Off. Open Matrix Display → Configure → Holiday showcase, choose a mapped holiday collection, and enable its policy. Christmas is preconfigured for Replace, 15–30 minute start-to-start intervals and a five-minute duration. Other civil holidays are disabled by default. Only the actual native all-day event dates are eligible, including each day of a multi-day event; lead-in and lead-out do not enable the showcase. Hanukkah continues to use the native Jewish Calendar sunset/candle-night policy, not a civil all-day showcase.
+
+- Replace: the all-day guide takes precedence over normal windows; idle gaps restore the pre-render WLED state.
+- Supplement: scheduled slots overlapping any resolved normal operating window are omitted, even if that window has no eligible collection. The normal scheduler owns its windows.
+- Protected Hanukkah candle-night and New Year's Eve windows always take precedence; their known intervals are excluded from the showcase guide. Unavailable calendar sources fail closed.
+- The guide starts at local midnight and never extends past the next local midnight. Cadence is seeded by controller, date and policy; elapsed time is used on DST days. A scene loops for its slot; renderer setup/restoration consumes a small part of the slot. Restart resumes the currently eligible slot, not missed scenes. Next skips the remainder of the current showcase; its in-memory skip is not persisted across a restart. No notification insertions occur during showcase programming or idle gaps.
+- Compatible overlapping holiday policies share equal-duration slots using existing effective weights. If policies conflict, higher collection priority chooses the cadence; equal priorities use a stable name tie-break. Priority mode chooses one eligible collection.
+- Renderer authorization, Automatic scheduling, collection enable switches and manual override remain authoritative. Turning on showcase does not itself authorize the renderer or clear manual override. Gaps do not send LED-off commands; if WLED was already on, it returns to that state. For a dark idle baseline, turn the native WLED main light off before automatic rendering begins (and avoid other writers).
+- Configure → Collection priority adjusts Priority mode and competing protected Hybrid/showcase priorities. Use native airtime-factor numbers for weighted scheduling. Configure → Astronomical notices controls lookahead (0–14 days), lookback (0–3 days), cooldown (0–1440 minutes), solar/lunar weight (percent), and the relative no-notice weight. Existing defaults are retained. Zero source weight suppresses notices from that source.
+
+Native entities on the Yard West example: `switch.yard_west_matrix_holiday_showcase`, `sensor.yard_west_matrix_holiday_showcase`. Entity IDs depend on the configured device name and registry. The sensor exposes the daily planned slots, next start, status, behavior and policy; the existing programming guide exposes the effective active schedule. See dashboard example.
+
+### Physical acceptance
+
+1. Upgrade from Alpha 3 through HACS; restart and confirm existing mappings and weights are preserved. Showcase switch should default Off.
+2. Enable showcase on a mapped holiday occurring today (do not change HA's clock). Confirm idle gaps, five-minute scene slots, 15–30 minute planned starts, no immediate scene repeat and next start in the sensor.
+3. Confirm normal windows remain in Supplement and are replaced in Replace; protected windows take precedence.
+4. Confirm manual Stop and renderer authorization suppress writes, Resume returns to the current time slot, and WLED restores baseline state in idle gaps.
+5. Restart during an eligible slot/gap: guide stays the same, no catch-up playback. On a non-holiday verify normal weighted programming returns.
+6. Adjust collection priorities and notice options; confirm persisted values and unchanged existing scheduling controls. Test native options forms and dashboard in Safari.
+
+Configuration import/export and one-click reset are deferred. Existing Alpha 3 remains the rollback tag; Alpha 4 options are ignored by Alpha 3.

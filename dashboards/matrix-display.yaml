@@ -38,6 +38,25 @@ views:
           - sensor.yard_west_matrix_active_operating_window
           - sensor.yard_west_matrix_operating_windows
           - sensor.yard_west_matrix_schedule_sources
+      - type: entities
+        title: Holiday showcase
+        entities:
+          - switch.yard_west_matrix_holiday_showcase
+          - sensor.yard_west_matrix_holiday_showcase
+      - type: markdown
+        title: Upcoming holiday showcases
+        content: |
+          {% set e = 'sensor.yard_west_matrix_holiday_showcase' %}
+          {% set slots = state_attr(e,'programs') or [] %}
+          {% set ns = namespace(shown=0) %}
+          **Status:** {{ states(e) }} · {{ state_attr(e,'behavior') or 'No active policy' }}
+          {% for p in slots if as_timestamp(p.end,0) > as_timestamp(now()) %}
+            {% if ns.shown < 8 %}
+          - **{{ as_local(as_datetime(p.start)).strftime('%H:%M') }}–{{ as_local(as_datetime(p.end)).strftime('%H:%M') }}** · {{ p.display }}
+              {% set ns.shown = ns.shown + 1 %}
+            {% endif %}
+          {% endfor %}
+          {% if ns.shown == 0 %}No remaining showcase slots today.{% endif %}
       - type: markdown
         title: Operating windows
         content: |

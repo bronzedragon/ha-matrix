@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 import random
 from .lunar import timestamp
+from .policy_options import NoticePolicy
 
 SOLAR = {
     "March Equinox": ("march_equinox", "Spring Equinox"),
@@ -64,20 +65,20 @@ def clean_history(raw,now):
         except (TypeError,ValueError,AttributeError): continue
     return result
 
-def pending(events,now,history,displays):
+def pending(events,now,history,displays,policy=NoticePolicy()):
     unique={}
     for event in events:
-        if -3<=day_delta(event,now)<=14 and event.key not in history and (event.display is None or event.display in displays):
+        if -policy.lookback<=day_delta(event,now)<=policy.lookahead and getattr(policy,event.source+"_weight",0)>0 and event.key not in history and (event.display is None or event.display in displays):
             unique[event.key]=event
     return sorted(unique.values(),key=lambda x:(x.instant,x.key))
 
-def choose(events,now,history,plan,displays,chooser=random.choices):
-    if not plan or plan["protected"] or (plan["end"]-now).total_seconds()<MIN_REMAINING: return None
+def choose(events,now,history,plan,displays,chooser=random.choices,policy=NoticePolicy()):
+    if not plan or plan["protected"] or plan.get("showcase") or (plan["end"].timestamp()-now.timestamp())<MIN_REMAINING: return None
     history=clean_history(history,now)
-    if history and now-max(timestamp(v) for v in history.values())<COOLDOWN: return None
-    options=pending(events,now,history,displays)
+    if history and now-max(timestamp(v) for v in history.values())<timedelta(minutes=policy.cooldown): return None
+    options=pending(events,now,history,displays,policy)
     if not options: return None
-    return chooser([None,*options],weights=[20,*[20-abs(day_delta(e,now)) for e in options]],k=1)[0]
+    return chooser([None,*options],weights=[policy.no_notice_weight,*[(20-abs(day_delta(e,now)))*getattr(policy,e.source+"_weight")/100 for e in options]],k=1)[0]
 
 def stages(event,now):
     delta=day_delta(event,now)

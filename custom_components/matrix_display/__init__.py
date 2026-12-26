@@ -79,7 +79,9 @@ async def async_setup_entry(hass, entry):
     options=migrated_options(entry.options,settings.get("offsets",{}))
     if options!=dict(entry.options):
         hass.config_entries.async_update_entry(entry,options=options)
+    from .policy_options import load_notice_policy
     provider=Providers(hass,lambda:async_dispatcher_send(hass,f'{DOMAIN}_{entry.entry_id}'),settings)
+    provider.notice_policy=load_notice_policy(entry.options)
     coordinator.providers=provider
     def read_night():
         return provider.night()
@@ -150,7 +152,9 @@ async def async_setup_entry(hass, entry):
             hass.config_entries.async_schedule_reload(updated.entry_id)
             return
         old_config=playback.calendar_config
+        provider.notice_policy=load_notice_policy(updated.options)
         await playback.update_window_options(updated.options)
+        provider.changed()
         if old_config!=playback.calendar_config:
             await refresh_native()
     entry.async_on_unload(entry.add_update_listener(update_entry))
