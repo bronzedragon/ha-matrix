@@ -101,3 +101,36 @@ class NativePolicyTests(unittest.TestCase):
         snapshot=p.NativeSchedule.snapshot(p.load_calendar_options(options),values,date(2026,12,25))
         self.assertIsNone(snapshot.eligible("Christmas",date(2026,12,25),"Hybrid"))
         self.assertEqual(snapshot.eligible("New Year",date(2026,12,26),"Hybrid"),(95,15))
+
+    def test_exact_auto_mapping_aliases_and_observed_names(self):
+        names=("Christmas Day","Christmas Day (observed)","New Year’s Day",
+               "St. Patrick's Day","Halloween party","Thanksgiving Day",
+               "Easter Monday","Valentine's Day")
+        proposed=p.suggest_mappings({},"calendar.us",names)
+        self.assertEqual(set(proposed),{"Christmas","New Year","St Patrick","Thanksgiving","Valentine"})
+        self.assertEqual(proposed["New Year"].summary,"New Year’s Day")
+        self.assertEqual(proposed["Christmas"].lead_in,30)
+        self.assertEqual(proposed["Christmas"].lead_out,12)
+        self.assertIsNone(p.suggest_event("Christmas",["Christmas","Christmas Day"]))
+        self.assertIsNone(p.suggest_event("Christmas",["Christmas Day (observed)"]))
+
+    def test_bulk_review_preserves_existing_and_unrelated_settings(self):
+        opts={"holiday_mappings":{"Christmas":{"calendar":"calendar.custom","summary":"Family holiday","lead_in":4,"lead_out":2}},
+              "season_source":"sensor.season","holiday_showcases":{"Christmas":{"enabled":True}}}
+        proposals=p.suggest_mappings(opts,"calendar.us",["Christmas Day","New Year's Day","Halloween"])
+        self.assertEqual(set(proposals),{"New Year","Halloween"})
+        revised=p.apply_suggestions(opts,proposals,["New Year"])
+        self.assertEqual(revised["holiday_mappings"]["Christmas"],opts["holiday_mappings"]["Christmas"])
+        self.assertEqual(revised["holiday_mappings"]["New Year"]["calendar"],"calendar.us")
+        self.assertNotIn("Halloween",revised["holiday_mappings"])
+        self.assertEqual(revised["holiday_showcases"],opts["holiday_showcases"])
+        # Mapping added after preview wins.
+        existing=p.update_mapping(opts,"New Year",p.HolidayMapping("calendar.other","New Year",0,0))
+        self.assertEqual(p.apply_suggestions(existing,proposals,["New Year"]),existing)
+        with self.assertRaises(ValueError):
+            p.apply_suggestions(opts,proposals,["Christmas"])
+
+    def test_ambiguous_and_invalid_saved_options_are_not_overwritten(self):
+        opts={"holiday_mappings":{"Christmas":{"bad":True}}}
+        self.assertEqual(p.suggest_mappings(opts,"calendar.us",["Christmas Day","Easter","Easter Sunday"]),{})
+        self.assertEqual(p.suggest_mappings({"holiday_mappings":"bad"},"calendar.us",["Christmas Day"]),{})

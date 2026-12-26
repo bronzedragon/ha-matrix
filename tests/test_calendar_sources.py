@@ -34,10 +34,14 @@ class CalendarSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("sensor.astro",self.sources.choices("season"))
     async def test_selected_cache_and_staleness(self):
         await self.sources.refresh(["calendar.us","calendar.fake"])
-        self.events.assert_awaited_once()
-        eid,start,end=self.events.call_args.args
-        self.assertEqual(eid,"calendar.us")
-        self.assertGreaterEqual((end-start).days,732)
+        calls=[call.args for call in self.events.await_args_list]
+        self.assertEqual({eid for eid,_,_ in calls},{"calendar.us","calendar.fake"})
+        ranges=[(start,end) for eid,start,end in calls if eid=="calendar.us"]
+        self.assertGreaterEqual((ranges[-1][1]-ranges[0][0]).days,732)
+        self.assertTrue(all(end.year-start.year<=1 for start,end in ranges))
+        self.assertEqual([end for _,end in ranges[:-1]],[start for start,_ in ranges[1:]])
+        eid="calendar.us"
+        self.assertIsNotNone(self.sources.records("calendar.fake"))
         self.assertEqual(self.sources.summaries(eid),("Christmas Day",))
         self.assertIsNone(self.sources.records("calendar.uk"))
         self.assertIsNone(self.sources.records(eid,date(2030,1,1)))
@@ -45,7 +49,10 @@ class CalendarSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.sources.records(eid))
     async def test_failure_isolated_and_no_fallback(self):
         await self.sources.refresh()
-        self.events.side_effect=[RuntimeError("offline"),[]]
+        async def response(eid,start,end):
+            if eid=="calendar.uk": raise RuntimeError("offline")
+            return []
+        self.events.side_effect=response
         await self.sources.refresh()
         self.assertIsNone(self.sources.records("calendar.uk"))
         self.assertEqual(self.sources.records("calendar.us"),[])
@@ -80,3 +87,40 @@ class CalendarSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(self.sources.records("calendar.us"))
         self.now+=timedelta(hours=1)
         self.assertIsNone(self.sources.records("calendar.us"))
+
+
+    async def test_native_holiday_endpoint_years_do_not_skip_current_year(self):
+        # Model the native Holiday implementation: only endpoint years load.
+        async def response(eid,start,end):
+            rows=[]
+            for year in {start.year,end.year}:
+                day=date(year,12,25)
+                if start.date()<=day<=end.date():
+                    rows.append({"summary":"Christmas Day","start":day.isoformat(),
+                                 "end":(day+timedelta(days=1)).isoformat()})
+            return rows
+        self.events.side_effect=response
+        await self.sources.refresh(["calendar.us"])
+        records=self.sources.records("calendar.us")
+        self.assertIn("2026-12-25",[r["start"] for r in records])
+        self.assertEqual(len(records),len({r["start"] for r in records}))
+        self.assertTrue(all(call.args[0]=="calendar.us" for call in self.events.await_args_list))
+
+    async def test_manual_calendar_is_read_only_when_explicitly_selected(self):
+        self.assertIn("calendar.fake",self.sources.choices("calendar"))
+        await self.sources.refresh()
+        self.assertNotIn("calendar.fake",{call.args[0] for call in self.events.await_args_list})
+        self.assertIsNone(self.sources.records("calendar.fake"))
+        self.events.reset_mock()
+        await self.sources.refresh(["calendar.fake"])
+        self.assertTrue(all(call.args[0]=="calendar.fake" for call in self.events.await_args_list))
+        self.assertIsNotNone(self.sources.records("calendar.fake"))
+
+    async def test_partial_query_failure_does_not_mark_incomplete_calendar_ready(self):
+        async def response(eid,start,end):
+            if start.year==2026: raise RuntimeError("interval failed")
+            return []
+        self.events.side_effect=response
+        await self.sources.refresh(["calendar.us"])
+        self.assertIsNone(self.sources.records("calendar.us"))
+        self.assertIn("interval failed",self.sources.errors["calendar.us"])

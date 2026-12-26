@@ -4,7 +4,7 @@ Implementation stage 1 established a pure configuration model and validation. St
 
 Each controller stores two operating windows (morning/evening), each with independent start/stop endpoint objects. Endpoint modes are fixed, sunrise, sunset; relative modes carry a signed minute displacement local to that endpoint. Equal endpoints are invalid. Stop before start resolves against the following local date, including recalculating solar anchors for that date. Missing solar anchors invalidate the affected window only.
 
-Planned calendar policy: Season eligibility comes from the selected native Season sensor, discovered by entity registry integration platform. Holiday eligibility comes from selected native Holiday calendar entities and exact event summaries; all-day event end dates are exclusive. No internal holiday algorithms or fallback dates. Jewish Calendar remains the source for Hanukkah and its nightly artwork. Missing or ambiguous provider selection is never silently substituted.
+Planned calendar policy: Season eligibility comes from the selected native Season sensor, discovered by entity registry integration platform. Holiday eligibility comes from explicitly selected Home Assistant calendar entities and exact event summaries; all-day event end dates are exclusive. No internal holiday algorithms or fallback dates. Jewish Calendar remains the source for Hanukkah and its nightly artwork. Missing or ambiguous provider selection is never silently substituted.
 
 Configuration defaults migrate prior offsets and weights without fixing dates. Calendar mappings and season source require explicit selection. Configuration values must be validated before persistence. User settings must not bypass renderer authorization, protected playback policy, manual override or restoration.
 
@@ -62,10 +62,10 @@ Alpha 2 continues using the accepted Alpha 1 eligibility and airtime defaults; n
 
 1. Install or configure native [Season](https://www.home-assistant.io/integrations/season/) and [Holiday](https://www.home-assistant.io/integrations/holiday/) in Home Assistant if not already installed. You may have both meteorological and astronomical Season instances.
 2. Open **Settings → Devices & services → Matrix Display → Configure → Season source**. Select the authoritative native Season sensor. The current reported season is used, including for overnight windows; the integration does not infer past/future season boundaries.
-3. Open **Holiday mappings**, select a collection, choose its native Holiday calendar, then select an exact event name and validate the lead-in/lead-out (whole days, 0–366). The event list is derived from that calendar’s all-day events; configure the actual holiday rather than an observed-day variant unless intentional. Repeat for the desired collections. Not configured removes the mapping. Leaving a collection unmapped does not remove artwork or change other mappings.
+3. Open **Holiday mappings**, select a collection, choose its Home Assistant calendar, then select an exact event name and validate the lead-in/lead-out (whole days, 0–366). The event list is derived from that calendar’s all-day events; configure the actual holiday rather than an observed-day variant unless intentional. Repeat for the desired collections. Not configured removes the mapping. Leaving a collection unmapped does not remove artwork or change other mappings.
 4. Existing per-collection scheduling switches still control enablement. An available calendar mapping alone does not enable a disabled collection.
 
-The selected entity must belong to the native integration registry platform. Mapping entries may use different calendars. Multiple Holiday names combined with semicolons can be mapped either by the exact combined title or one complete semicolon-delimited name; matching is case-sensitive and never substring/fuzzy. Dates and exclusive all-day ends are taken from the native events. No date, locale, alternate calendar, or equivalent name is inferred. A public-holiday calendar may not offer every collection's event; choose an alternative native Holiday calendar with the required event or leave the collection unmapped.
+Season selection requires the native Season registry platform. Alpha 5 permits enabled registered Home Assistant calendar entities for holiday mappings. Native Holiday sources are preferred; other calendars are read only when explicitly selected. Mapping entries may use different calendars. Multiple Holiday names combined with semicolons can be mapped either by the exact combined title or one complete semicolon-delimited name; matching is case-sensitive and never substring/fuzzy. Dates and exclusive all-day ends are taken from the native events. No date, locale, alternate calendar, or equivalent name is inferred. A public-holiday calendar may not offer every collection's event; choose an alternative Holiday calendar or Local calendar with the required all-day event, or leave the collection unmapped.
 
 | Collection | Default lead-in | Default lead-out |
 | --- | ---: | ---: |
@@ -77,7 +77,7 @@ The selected entity must belong to the native integration registry platform. Map
 
 ### Refresh and diagnostics
 
-The selected calendars are queried for all-day events across 368 days before and 369 days after today, refreshed on initial setup, mapping changes (if uncached), six-hour renewals, and manually via Refresh providers. A five-minute retry check handles missing/stale data; current Season sensor state is read during the 15-second scheduler evaluation. A missing, unavailable or expired mapped provider excludes only dependent collections. A successful empty calendar and an unavailable calendar are distinct. Calendar queries are concurrent for selected independent calendars and bounded to 60 seconds each. The integration does not automatically substitute another instance.
+The selected calendars are queried for all-day events across 368 days before and 369 days after today, refreshed on initial setup, mapping changes (if uncached), six-hour renewals, and manually via Refresh providers. A five-minute retry check handles missing/stale data; current Season sensor state is read during the 15-second scheduler evaluation. A missing, unavailable or expired mapped provider excludes only dependent collections. A successful empty calendar and an unavailable calendar are distinct. Calendar queries are concurrent for selected independent calendars and bounded to 60 seconds each. Alpha 5 splits the range at local New Year boundaries so providers that retrieve only the endpoint years cannot omit the intervening year. All intervals must succeed before a calendar is marked ready; duplicate boundary events are removed. The integration does not automatically substitute another instance.
 
 Native **Schedule sources** sensor attributes:
 - `season`: selected entity, current value and status.
@@ -120,3 +120,21 @@ Native entities on the Yard West example: `switch.yard_west_matrix_holiday_showc
 6. Adjust collection priorities and notice options; confirm persisted values and unchanged existing scheduling controls. Test native options forms and dashboard in Safari.
 
 Configuration import/export and one-click reset are deferred. Existing Alpha 3 remains the rollback tag; Alpha 4 options are ignored by Alpha 3.
+
+## Stage 7 — Holiday mapping improvements (v0.11.0-alpha.5)
+
+### Automatic mapping
+1. Open Matrix Display → Configure → **Automatically map holidays**.
+2. Select the calendar to search. A sole native Holiday calendar is preselected; if there is more than one, explicitly choose the correct one.
+3. Review the suggested collections and exact provider event names. Deselect any unwanted proposals, then Submit to save. Existing mappings (including malformed entries needing repair) are not overwritten. Default lead times are unchanged.
+4. For remaining collections, use **Holiday mappings**, select a collection and Submit; the next form displays calendar entities. Choose the calendar, Submit, and select an exact all-day event. Native Holiday calendars are identified in the picker; other Home Assistant calendars can supply missing holidays.
+5. If a holiday is absent from a public-holiday calendar, add its all-day event to an appropriate Local calendar and map that calendar manually. Date source is the chosen event, not a fallback formula.
+
+Automatic matching is explicit and reviewable, not performed silently on startup. Only a unique exact English holiday-name alias (case/spacing/apostrophe normalized for discovery) is suggested. The provider's exact spelling is stored for runtime matching. Observed-day labels, ambiguous aliases, and unknown/localized titles require manual selection. Calendar selection and event reads do not themselves authorize rendering or modify the calendar.
+
+### Physical acceptance
+- Upgrade from Alpha 4; existing mappings and scheduler settings remain intact.
+- In Automatically map holidays, confirm the expected calendar is selectable and the review lists real events (for example Christmas Day and New Year's Day).
+- Submit selected suggestions; check Schedule sources shows the new mappings and accurate current-year dates. Existing mappings remain unchanged.
+- Select a collection through Holiday mappings and confirm the next screen allows a different Home Assistant calendar and exact event. Confirm absent/unavailable calendars produce visible errors rather than silently removing a mapping.
+- Verify Alpha 4 showcase and ordinary programming on the current/next mapped holiday. Test the native forms in Safari.

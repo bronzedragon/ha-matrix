@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0-alpha.5
+- Repair native calendar discovery/selection using explicit HA dropdown selectors with label/value IDs, a visible no-calendar error, and preferred single native Holiday calendar.
+- Offer reviewed bulk auto-mapping of unambiguous exact standard holiday names from an explicitly chosen calendar. Preserve existing mappings, exclude observed-day variants, and leave unknown/ambiguous names for manual review.
+- Permit explicitly selected enabled Home Assistant calendars (including Local calendar) for missing holiday events; do not scan unrelated calendars automatically. Only all-day events are eligible.
+- Split broad calendar queries at local calendar-year boundaries, avoiding omission of intermediate years by the native Holiday provider. Deduplicate boundary events and fail closed on incomplete query results.
+- Preserve Alpha 4 scheduling, showcase, astronomy, controls and entity IDs. Physical acceptance pending.
+
 ## 0.11.0-alpha.4
 - Add opt-in All-Day Holiday Showcase for actual mapped civil holiday dates. Default Christmas cadence: deterministic random 15–30 minute start-to-start intervals, five-minute scene slots, no immediate repeats where alternatives exist.
 - Add per-holiday Replace/Supplement and cadence controls, persisted master switch, native guide/status sensor and dashboard example. Respect authorization, manual override, enabled collections, protected programming, local midnight/DST and WLED restoration. Next skips a showcase without compressing the guide.

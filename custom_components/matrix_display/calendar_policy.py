@@ -15,6 +15,19 @@ HOLIDAY_DEFAULTS = {
     "St Patrick": (14, 3), "Thanksgiving": (14, 3),
     "Valentine": (14, 3),
 }
+# These are exact English event-name aliases, not dates or fuzzy matches.
+# Observed-day suffixes and unrelated longer titles never match automatically.
+HOLIDAY_ALIASES = {
+    "Christmas": ("Christmas","Christmas Day"),
+    "New Year": ("New Year","New Year's Day","New Years Day"),
+    "Easter": ("Easter","Easter Sunday"),
+    "Halloween": ("Halloween","All Hallows' Eve"),
+    "Independence Day": ("Independence Day",),
+    "Memorial Day": ("Memorial Day",),
+    "St Patrick": ("St. Patrick's Day","St Patrick's Day","Saint Patrick's Day"),
+    "Thanksgiving": ("Thanksgiving","Thanksgiving Day"),
+    "Valentine": ("Valentine's Day","Saint Valentine's Day","St. Valentine's Day"),
+}
 PRIORITIES = {**{name: 10 for name in SEASONS},
               **{name: 70 for name in HOLIDAY_DEFAULTS},
               "Christmas": 90, "New Year": 95, "Hanukkah": 100,
@@ -100,6 +113,46 @@ def load_calendar_options(options):
 
 def update_season(options, season):
     return {**options, SEASON_OPTION: _entity(season, "sensor") if season is not None else None}
+
+
+def _name_key(value):
+    return " ".join(value.replace("’","'").split()).casefold()
+
+
+def suggest_event(name,summaries):
+    """Return the exact provider spelling only if one alias matches."""
+    aliases={_name_key(alias) for alias in HOLIDAY_ALIASES.get(name,())}
+    matches=sorted({s for s in summaries if isinstance(s,str) and _name_key(s) in aliases})
+    return matches[0] if len(matches)==1 else None
+
+
+def suggest_mappings(options,calendar,summaries):
+    """Bulk suggestions never overwrite explicit (even invalid) mappings."""
+    raw=options.get(HOLIDAYS_OPTION,{})
+    if not isinstance(raw,Mapping):
+        return {}
+    result={}
+    for name,(before,after) in HOLIDAY_DEFAULTS.items():
+        if name in raw:
+            continue
+        summary=suggest_event(name,summaries)
+        if summary is not None:
+            result[name]=HolidayMapping(calendar,summary,before,after)
+    return result
+
+
+def apply_suggestions(options,suggestions,selected):
+    """Commit reviewed suggestions atomically; preserve any mapping added since preview."""
+    if not isinstance(selected,(list,tuple)) or any(name not in suggestions for name in selected):
+        raise ValueError("Invalid selected holiday suggestions")
+    raw=options.get(HOLIDAYS_OPTION,{})
+    if not isinstance(raw,Mapping):
+        raise ValueError("Repair invalid holiday mappings first")
+    updated=dict(options)
+    for name in selected:
+        if name not in raw:
+            updated=update_mapping(updated,name,suggestions[name])
+    return updated
 
 
 def update_mapping(options, name, mapping):

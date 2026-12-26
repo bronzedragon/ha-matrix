@@ -48,7 +48,8 @@
           "holiday": "Holiday mappings",
           "showcase": "Holiday showcase",
           "priority": "Collection priority",
-          "notices": "Astronomical notices"
+          "notices": "Astronomical notices",
+          "holiday_auto": "Automatically map holidays"
         }
       },
       "morning": {
@@ -87,21 +88,21 @@
       },
       "holiday": {
         "title": "Holiday mappings",
-        "description": "Select the collection to map to a native Holiday calendar event. Unmapped collections remain available for manual playback.",
+        "description": "Choose a collection and press Submit to select its calendar. Use Automatically map holidays in the Configure menu to suggest mappings for several collections at once.",
         "data": {
           "collection": "Holiday collection"
         }
       },
       "holiday_calendar": {
         "title": "Holiday calendar",
-        "description": "Choose the native Holiday calendar for {collection}. Select Not configured to remove its mapping.",
+        "description": "Choose a Home Assistant calendar for {collection}. Native Holiday calendars are labeled Holiday. Local or other calendars can supply missing all-day holidays. Select Not configured to remove this mapping.",
         "data": {
           "calendar": "Holiday calendar"
         }
       },
       "holiday_event": {
         "title": "Holiday event mapping",
-        "description": "Map {collection} to an exact event name in {calendar}. Choose the actual holiday, not its observed-day variant, unless that is intentional. Lead days are applied around the event, not a hardcoded date; Priority mode retains exact-holiday behavior except Christmas and New Year’s Eve.",
+        "description": "Choose an exact all-day event in {calendar} for {collection}. A unique standard holiday name is preselected when available. Choose the actual holiday, not an observed-day variant unless intended. Lead days are relative to the actual event.",
         "data": {
           "summary": "Exact holiday event",
           "lead_in": "Lead-in days",
@@ -110,7 +111,7 @@
       },
       "showcase": {
         "title": "Holiday showcase",
-        "description": "Choose a civil holiday with an exact native Holiday event mapping. Enable the separate Holiday showcase switch to activate this feature.",
+        "description": "Choose a holiday with an exact all-day calendar event mapping. Enable the separate Holiday showcase switch to activate this feature.",
         "data": {
           "collection": "Holiday collection"
         }
@@ -150,16 +151,32 @@
           "lunar_weight": "Lunar notice weight (%)",
           "no_notice_weight": "No-notice selection weight"
         }
+      },
+      "holiday_auto": {
+        "title": "Automatically map holidays",
+        "description": "Select one calendar to scan for exact standard holiday names. Review the proposed mappings before saving. Existing mappings will not be overwritten.",
+        "data": {
+          "calendar": "Calendar to scan"
+        }
+      },
+      "holiday_auto_review": {
+        "title": "Review automatic holiday mappings",
+        "description": "Select the proposals from {calendar} to save. Every selected event keeps its actual calendar date. Still unmatched or needing manual review: {unmatched}.",
+        "data": {
+          "collections": "Proposed mappings to save"
+        }
       }
     },
     "error": {
       "invalid_window": "Invalid window. Start and Stop must differ; enter valid local times and whole-minute solar offsets.",
-      "invalid_source": "Select a registered native provider.",
+      "invalid_source": "Select a registered, enabled Home Assistant provider.",
       "calendar_unavailable": "The selected calendar is unavailable or its events could not be loaded. Try again when it is available.",
-      "no_events": "The selected calendar contains no all-day holiday events in the query range.",
+      "no_events": "The selected calendar contains no all-day events in the query range.",
       "invalid_mapping": "Select an exact event and enter whole lead-in and lead-out days from 0 to 366.",
       "invalid_showcase": "Duration must be shorter than the minimum interval, with minimum no greater than maximum.",
-      "invalid_policy": "Enter valid whole-number policy values."
+      "invalid_policy": "Enter valid whole-number policy values.",
+      "no_calendars": "No enabled calendar entities found. Add or enable the Holiday or Local calendar integration, then return here.",
+      "no_suggestions": "No new unambiguous standard holiday names were found. Existing mappings are preserved. Use Holiday mappings to select exact event names manually."
     }
   }
 }

@@ -29,6 +29,11 @@ Accepted baseline: v0.10.6 (commit `868bcc9f45af3c77660d1ef5a3bed52be79a8131`). 
 - Physical acceptance pending. Configuration import/export and reset to defaults remain outstanding for the next v0.11.0 policy milestone.
 - Preserve renderer authorization, automatic scheduling preferences, manual override behavior, notification safeguards and existing entity IDs.
 
+### Alpha 5 — Holiday mapping acceptance fixes
+- Correct year-spanning event reads and native dropdown selection.
+- Review unambiguous bulk mappings from one explicitly selected calendar; allow manual selection of other registered calendars.
+- Preserve all existing mappings and Alpha 4 settings. Physical acceptance pending; import/export and reset remain outstanding.
+
 ## v0.11.1 — Interactive programming guide
 
 - Visual chronological guide, current/next slots, planned and observed airtime, eligible collections and effective weights.
